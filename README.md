@@ -179,6 +179,6 @@ migration.
 
 ## Copyright
 
-Copyright © 2026 Tab & Tick. All rights reserved. The code is published so that anyone can
+Copyright © 2026 STARTBOOK LTD, trading as Tab & Tick. All rights reserved. The code is published so that anyone can
 see what the app does; it isn't licensed for reuse. The add-task icon is from Material
 Symbols, under its own licence in `icons/LICENSE-material-symbols.txt`.
