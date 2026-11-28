@@ -167,8 +167,19 @@ function pokeShared(path) {
 }
 
 // Calls Google about a task, in its own list.
+// Once a change you made to it is saved, the task is last changed by you, so a shared
+// list stops saying whoever changed it before ("Completed: Today, by Sam").
 function api(todo, method, path, body, done, failed) {
-  send(method, 'lists/' + encodeURIComponent(todo[0].card[0].list) + '/tasks' + path, body, done, failed);
+  send(method, 'lists/' + encodeURIComponent(todo[0].card[0].list) + '/tasks' + path, body, function(result) {
+    var el = todo[0];
+    if (method !== 'GET' && result && result.id && (result.id === el.id || !el.id)) {
+      el.changedBy = shared.me();
+      el.changedAt = result.updated || new Date().toISOString();
+      showChanger(todo.parent());
+      renderMeta(todo.parent());
+    }
+    if (done) done(result);
+  }, failed);
 }
 
 // Google's access runs out after about an hour, which shows up as a 401.

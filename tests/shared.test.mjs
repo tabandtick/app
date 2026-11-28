@@ -262,6 +262,15 @@ await alex.js(`toggleDone(${cardOf('Shopping')}); true`);
 await eventually('Completed says Sam ticked Milk', () => alex.js(`${cardOf('Shopping')}.find('.done-list li .when').first().text()`), 'Completed: Today, by Sam');
 check('the server has both', stored(), 'Bread, Butter, Milk x, Seeded');
 
+// Sam ticks Butter, a subtask Alex added: Sam's tick, so it doesn't say Alex's name
+await sam.js(`${row('Shopping', 'Butter')}.siblings('input[type=checkbox]').click(); true`);
+await eventually('Sam ticks Butter: Completed, by no one else, and Alex’s face goes', () => sam.js(`(function() { var r = ${row('Shopping', 'Butter')}.parent(); return [r.find('.when').text(), r.children('.changer').length]; })()`),
+  ['Completed: Today', 0]);
+await eventually('Alex is told Sam did it', () => alex.js(`$('#message span').text()`), 'Sam ticked “Butter”.', 10000);
+await sam.js(`hideMessage(); ${row('Shopping', 'Butter')}.siblings('input[type=checkbox]').click(); true`);
+await eventually('Sam unticks it again', async () => [await seen(alex, 'Shopping'), await seen(sam, 'Shopping')], ['Bread, -Butter, -Seeded', 'Bread, -Butter, -Seeded'], 10000);
+await alex.js(`hideMessage(); true`);
+
 // Sam is typing when Alex's change comes: Sam's typing stays
 await sam.js(`var t = ${row('Shopping', 'Butter')}; t.focus(); t.setCursorPosition(6); true`);
 await sam.type(' (salted)');
