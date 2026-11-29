@@ -739,7 +739,7 @@ await js(`window.answerGet = null; true`);
 
 // ---- Help and rating, from the account menu
 check('the account menu links to help and to the store reviews', await js(`$('#account .menu a').map(function() { return $(this).text() + ' ' + this.href + ' ' + this.target; }).get()`),
-  ['Help and support https://tabandtick.github.io/support/ _blank', 'Rate Tab & Tick https://chromewebstore.google.com/detail/tab-tick/amidicalcieolbecimlogomhnokopigp/reviews _blank']);
+  ['Help and support https://tabandtick.com/support/ _blank', 'Rate Tab & Tick https://chromewebstore.google.com/detail/tab-tick/amidicalcieolbecimlogomhnokopigp/reviews _blank']);
 
 // ---- The keyboard shortcuts
 await js(`document.activeElement.blur(); true`);
@@ -1049,10 +1049,14 @@ await js(`window.windows = 0; window.choose = ''; window.sessions = {}; window.r
     var result = path.indexOf('users/@me/lists') === 0 ? { items: [{ id: name + '-list', title: name + '’s list' }], id: name + '-list' } : { items: [] };
     setTimeout(function() { if (done) done(result); }, 5);
   };
-  localStorage.removeItem('tabandtick-logged-out');
-  choose = 'alex@example.com';
-  handleAuthClick(); true`);
+  true`);
+const homeNow = () => js(`[$('#home').is(':visible'), $('#header').is(':visible'), $('html').hasClass('home')]`);
+check('logged out, the website is Tab & Tick’s home page, not the app', await homeNow(), [true, false, true]);
+check('...its video loaded only now: the light one, in light mode', await js(`$('#home video').filter(':visible').map(function() { return $(this).attr('src') + ' ' + $(this).attr('poster'); }).get()`),
+  ['img/demo-light.mp4 img/demo-light-poster.png']);
+await js(`localStorage.removeItem('tabandtick-logged-out'); choose = 'alex@example.com'; $('#home .log-in-button').click(); true`);
 await wait(400);
+check('its Log in button logs in, and the app replaces it', await homeNow(), [false, true, false]);
 const accountsNow = () => js(`({ lists: $('#lists .name').map(function() { return this.textContent; }).get().join(), others: $('#other-accounts .other-account').map(function() { return $(this).attr('data-email'); }).get(), me: $('#account-email').text(), all: accounts().map(function(a) { return a.email; }) })`);
 check('logged in as one account', await accountsNow(), { lists: 'alex’s list', others: [], me: 'alex@example.com', all: ['alex@example.com'] });
 check('logging in keeps what you agreed to before', await js('lastConfig.include_granted_scopes'), true);
@@ -1081,7 +1085,24 @@ check('logging out of one goes to the other', await accountsNow(), { lists: 'ale
 await js(`logOut(); true`);
 await wait(300);
 check('logging out ends the cloud sessions too', await js(`Object.keys(sessions)`), []);
-check('logging out of the last shows Log in', [await js(`$('#authorize-div').is(':visible')`), await js(`loggedOut()`), await js(`accounts().length`)], [true, true, 0]);
+check('logging out of the last shows the home page again', [await homeNow(), await js(`loggedOut()`), await js(`accounts().length`)], [[true, false, true], true, 0]);
+
+// ---- The home page from the start: the page decides before it's drawn, from whether
+// this browser was logged in, so the app doesn't flash up first, or the home page
+const homeProbe = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded', function() { window.homeAtStart = document.documentElement.classList.contains('home'); });` });
+await cdp('Page.reload');
+await loaded();
+check('logged out, it opens on the home page', [await js('homeAtStart'), await homeNow()], [true, [true, false, true]]);
+await js(`localStorage.setItem('tabandtick-token', JSON.stringify({ token: 'token-alex@example.com', until: 0, scope: '' })); localStorage.removeItem('tabandtick-logged-out'); true`);
+await cdp('Page.reload');
+await loaded();
+check('logged in before, it opens on the app', await js('homeAtStart'), false);
+await js(`localStorage.clear(); true`);
+await cdp('Page.navigate', { url: base + '#list=abc123' }); // tabandtick.com/#list=…, as Copy link makes
+await loaded();
+check('a link to a shared list, logged out: the home page says to log in for it', [await js('homeAtStart'), await js(`$('#home .invite').is(':visible')`), await js('linkToOpen'), await js('location.hash')],
+  [true, true, 'cloud:abc123', '']);
+await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: homeProbe.result.identifier });
 
 // ---- The extension: Chrome's account through Chrome, others through Google's page for
 // extensions. A fake of both: Chrome's is main@, and Google's page answers with the

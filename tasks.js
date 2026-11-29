@@ -10,6 +10,7 @@ function checkAuth() {
 
 function handleAuthResult(ok) {
   if (!ok) return showLogIn();
+  showHome(false);
   if (tasksLoaded) return saveAll(); // logged in again: save what couldn't be saved
   showStatus('Loading\u2026');
   start();
@@ -48,6 +49,25 @@ function showLogIn() {
   if (tasksLoaded) return;
   $('#status').text('');
   $('#authorize-div').show();
+  showHome(true);
+}
+
+// On the website, tabandtick.com is Tab & Tick's home page until you log in, then the
+// app (as facebook.com is): #home in index.html. The page starts with whichever this
+// browser was last logged in to (the script at its top). The extension has no #home.
+function showHome(on) {
+  var home = $('#home');
+  if (!home.length) return;
+  $('html').toggleClass('home', on);
+  home.find('video').each(function() {
+    if (!on) return this.pause();
+    if (!this.src) {
+      this.poster = $(this).data('poster');
+      this.src = $(this).data('src');
+    }
+    // The light or the dark one, whichever is shown
+    if (this.offsetParent && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.play().catch(function() {});
+  });
 }
 
 // The silent sign-in sometimes never answers, so don't wait for it forever.
@@ -640,12 +660,13 @@ function showSharers(card, who) {
     .append(more > 0 ? $('<span class="face more-people" aria-hidden="true"></span>').text('+' + more) : null);
 }
 
-// A link to a shared list: tabandtick.github.io/app/#list=<its id>. Kept until you're
-// logged in, then opened.
+// A link to a shared list: tabandtick.com/#list=<its id>. Kept until you're logged
+// in, then opened. Until then, the home page says to log in for it.
 var linkToOpen = (function() {
   var m = location.hash.match(/^#list=([\w-]+)$/);
   if (!m) return null;
   history.replaceState(null, '', location.pathname + location.search);
+  $('#home .invite').prop('hidden', false);
   return 'cloud:' + m[1];
 })();
 

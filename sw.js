@@ -3,7 +3,7 @@
 // tasks go to and from Google as before, and aren't kept here.
 var CACHE = 'tabandtick-app';
 var FILES = ['./', 'index.html', 'style.css', 'jquery.js', 'auth.js', 'script.js', 'tasks.js', 'shared.js', 'supabase.js', 'cloud.js',
-  'app.webmanifest', 'icons/logo.svg', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+  'site.css', 'app.webmanifest', 'icons/logo.svg', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function(event) {
   event.waitUntil(caches.open(CACHE).then(function(cache) { return cache.addAll(FILES); }).then(function() { return self.skipWaiting(); }));

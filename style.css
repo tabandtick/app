@@ -815,6 +815,24 @@ main {
   display: none;
 }
 
+/* On the website, when you're not logged in, Tab & Tick's home page (#home, styled in
+   site.css) instead of the app: see showHome() in tasks.js */
+#home {
+  display: none;
+}
+
+.home body:not(.signed-in) #home {
+  display: block;
+}
+
+.home body:not(.signed-in) > #header,
+.home body:not(.signed-in) > #list-tabs,
+.home body:not(.signed-in) > #side,
+.home body:not(.signed-in) > main,
+.home body:not(.signed-in) > #fab {
+  display: none;
+}
+
 .card-head {
   display: flex;
   position: relative;

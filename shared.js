@@ -772,7 +772,7 @@ var shared = (function() {
   // ---- Sharing
 
   function link(listId) {
-    var page = location.protocol === 'chrome-extension:' ? 'https://tabandtick.github.io/app/' : location.origin + location.pathname;
+    var page = location.protocol === 'chrome-extension:' ? 'https://tabandtick.com/' : location.origin + location.pathname;
     return page + '#list=' + encodeURIComponent(hubOf(listId) || '');
   }
 

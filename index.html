@@ -4,8 +4,31 @@
     <meta charset="utf-8">
     <title>Tab &amp; Tick</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="A fast to-do list in your new tab. Works with Google Tasks.">
+    <meta name="description" content="A fast to-do list you can run from the keyboard. Works with Google Tasks.">
     <link rel="icon" href="icons/icon-32.png" type="image/png">
+    <!-- site: for the website only; tools/build-store.py leaves it out of the extension -->
+    <!-- How a link to tabandtick.com looks in chats and on social sites -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Tab &amp; Tick">
+    <meta property="og:title" content="Tab &amp; Tick: a fast to-do list">
+    <meta property="og:description" content="A fast to-do list you can run from the keyboard, in your new tab. Works with Google Tasks.">
+    <meta property="og:url" content="https://tabandtick.com/">
+    <meta property="og:image" content="https://tabandtick.com/img/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Tab &amp; Tick: a to-do list as fast as you can type, beside a picture of the app.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="site.css">
+    <script>
+      // Not logged in on this browser: show the home page (#home) from the start, rather
+      // than the app and then the home page. See showHome() in tasks.js.
+      try {
+        if (!localStorage.getItem('tabandtick-token') || localStorage.getItem('tabandtick-logged-out') === '1') document.documentElement.classList.add('home');
+      } catch (e) {
+        document.documentElement.classList.add('home');
+      }
+    </script>
+    <!-- /site -->
     <!-- On a phone's home screen: its icon, and opening as an app -->
     <link rel="manifest" href="app.webmanifest">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -20,6 +43,67 @@
   </head>
 
   <body>
+    <!-- site: Tab & Tick's home page, which the website shows when you're not logged in
+         (see showHome() in tasks.js). Its styles are in site.css. -->
+    <div id="home" class="site">
+      <header>
+        <img src="icons/logo.svg" width="32" height="32" alt="">
+        <span>Tab &amp; Tick</span>
+        <button type="button" class="log-in">Log in</button>
+      </header>
+
+      <main>
+        <h1>A to-do list as fast as you can type</h1>
+        <p class="lead">Press Enter for the next task, Backspace to join two, and tick things off. Works with Google Tasks, so your list is the same everywhere.</p>
+        <p class="invite" hidden>Log in to open the list that was shared with you.</p>
+        <p class="actions"><button type="button" class="button log-in-button">Log in with Google</button> <a class="button secondary" href="https://chromewebstore.google.com/detail/tab-tick/amidicalcieolbecimlogomhnokopigp">Add to Chrome</a></p>
+
+        <!-- Light or dark to match, playing unless motion is reduced. Loaded only when shown. -->
+        <div class="demo">
+          <video class="shot light" data-src="img/demo-light.mp4" data-poster="img/demo-light-poster.png" width="1240" height="700" muted loop playsinline preload="metadata"
+            aria-label="Typing a task, pressing Enter for the next, Tab to make it a subtask, then picking two and ticking them off together."></video>
+          <video class="shot dark" data-src="img/demo-dark.mp4" data-poster="img/demo-dark-poster.png" width="1240" height="700" muted loop playsinline preload="metadata"
+            aria-label="Typing a task, pressing Enter for the next, Tab to make it a subtask, then picking two and ticking them off together."></video>
+        </div>
+        <p class="tour"><a href="https://youtu.be/UCv6D4r0mHY">Watch the 30-second tour on YouTube</a></p>
+
+        <ul>
+          <li><strong>Keyboard first.</strong> Enter for the next task, Tab to indent, Cmd+Enter to tick it off. Press ? for the rest.</li>
+          <li><strong>Several at once.</strong> Shift-click or Cmd-click tasks, then move, indent, tick, copy or delete them together.</li>
+          <li><strong>Notes and dates as you go.</strong> They appear under the task you&rsquo;re writing: Today, Tomorrow or any date.</li>
+          <li><strong>Undo.</strong> Deleting, ticking, moving and joining can all be undone.</li>
+          <li><strong>Find anything.</strong> Press / and type to search every list, notes included.</li>
+          <li><strong>Shared lists.</strong> Share a list with anyone with a Google account, such as a household&rsquo;s shopping, and see each other&rsquo;s changes as they&rsquo;re made. It&rsquo;s in everyone&rsquo;s Google Tasks too.</li>
+          <li><strong>All your accounts.</strong> Add your work and personal Google accounts and switch between them in a click.</li>
+          <li><strong>On your phone too.</strong> Add this website to your home screen and it opens like an app. Hold a task to pick it, then tick or delete several at once.</li>
+          <li><strong>Always up to date.</strong> Come back to the tab and changes made elsewhere are there.</li>
+          <li><strong>Your tasks stay yours.</strong> They go straight between your browser and Google. Only lists you share are kept on Tab &amp; Tick&rsquo;s server, to share them.</li>
+        </ul>
+
+        <section class="keys">
+          <h2>Keyboard shortcuts</h2>
+          <dl>
+            <dt><kbd>Enter</kbd></dt><dd>New task</dd>
+            <dt><kbd>Tab</kbd> <kbd>Shift</kbd>+<kbd>Tab</kbd></dt><dd>Make a subtask, move it out</dd>
+            <dt><kbd>Backspace</kbd></dt><dd>Join to the task above</dd>
+            <dt><kbd>Cmd</kbd>+<kbd>Enter</kbd></dt><dd>Tick it off</dd>
+            <dt><kbd>Alt</kbd>+<kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Move up or down</dd>
+            <dt><kbd>Shift</kbd>+<kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Pick several tasks</dd>
+            <dt><kbd>Cmd</kbd>+<kbd>Z</kbd></dt><dd>Undo</dd>
+            <dt><kbd>/</kbd></dt><dd>Search</dd>
+            <dt><kbd>?</kbd></dt><dd>All the shortcuts</dd>
+          </dl>
+          <p>On Windows and Linux, Ctrl instead of Cmd.</p>
+        </section>
+      </main>
+
+      <footer>
+        <p>Not made or endorsed by Google. Google Tasks is a trademark of Google LLC. <a href="support/">Support</a> &middot; <a href="privacy/">Privacy</a> &middot; <a href="terms/">Terms</a> &middot; <a href="https://github.com/tabandtick/app">Source code</a></p>
+        <p>Tab &amp; Tick is a trading name of STARTBOOK LTD, registered in England and Wales, company number 12743199. Registered office: 124 City Road, London EC1V 2NX.</p>
+      </footer>
+    </div>
+    <!-- /site -->
+
     <header id="header">
       <button type="button" id="side-toggle" aria-label="Lists" title="Lists" aria-expanded="true">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -43,7 +127,7 @@
           <button type="button" id="add-account" class="switch-only" role="menuitem"><svg class="icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3.2" fill="currentColor"/><path d="M2 16.5c.6-3.1 3-4.8 6-4.8s5.4 1.7 6 4.8z" fill="currentColor"/><path d="M15.5 5.5v6M12.5 8.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Add another account</button>
           <div class="divider switch-only" role="separator"></div>
           <button type="button" id="shortcuts-button" role="menuitem">Keyboard shortcuts</button>
-          <a role="menuitem" href="https://tabandtick.github.io/support/" target="_blank" rel="noopener">Help and support</a>
+          <a role="menuitem" href="https://tabandtick.com/support/" target="_blank" rel="noopener">Help and support</a>
           <a role="menuitem" href="https://chromewebstore.google.com/detail/tab-tick/amidicalcieolbecimlogomhnokopigp/reviews" target="_blank" rel="noopener">Rate Tab &amp; Tick</a>
           <div class="divider" role="separator"></div>
           <button type="button" id="log-out-button" role="menuitem">Log out</button>

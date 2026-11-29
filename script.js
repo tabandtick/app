@@ -844,7 +844,7 @@ $(document).ready(function() {
 	$(document).on('click', function(event) {
 		if (!$(event.target).closest('.menu, .more, #account-button').length) closeMenu();
 	});
-	$('#authorize-button').click(handleAuthClick);
+	$('#authorize-button, #home .log-in, #home .log-in-button').click(handleAuthClick);
 	$('#lists').on('change', 'input', function() { showList($(this).attr('data-list'), this.checked); });
 	// The chevron by Lists folds them away, and they stay that way next time
 	function foldLists(folded) {
@@ -1051,6 +1051,7 @@ $(document).ready(function() {
 	$(window).on('resize', autosizeAll).on('scroll resize', loadMoreIfNear);
 
 	updateToDoCount();
+	if ($('html').hasClass('home')) showHome(true); // not logged in on this browser: see index.html
 	checkAuth();
 
 	// Without a connection: the website still opens (sw.js), and changes wait

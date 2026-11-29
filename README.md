@@ -90,7 +90,8 @@ to delete anything once that time is up, or when the page closes.
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `style.css` | The page |
+| `index.html`, `style.css` | The page. On the website it starts as Tab & Tick's home page (`#home`) until you log in |
+| `site.css`, `privacy/`, `terms/`, `support/`, `img/` | The website's own pages, and the home page's styles and video; not in the extension |
 | `auth.js` | Signing in, as a website or as an extension |
 | `tasks.js` | Lists, tasks, and everything that talks to Google Tasks |
 | `sw.js` | Keeps the website's own files, so it opens offline |
@@ -147,9 +148,14 @@ dashboard, before tagging.
 
     python3 -m http.server 8080
 
+Pushes to `main` are published by GitHub Pages at https://tabandtick.com (the `CNAME`
+file; DNS is at Squarespace). The home page, privacy, terms and support pages are here
+too: `tabandtick.com` is the home page until you log in, then the app, and the parts
+marked `<!-- site -->` in `index.html` are left out of the extension.
+
 Google sign-in only works from addresses listed under "Authorised JavaScript
-origins" for the OAuth client in `auth.js`. Pushes to `main` are published by GitHub
-Pages.
+origins" for the OAuth client in `auth.js`, and the server's functions only answer the
+addresses in `ORIGINS` (`supabase/functions/_shared/common.ts`).
 
 ## The server
 
