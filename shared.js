@@ -36,6 +36,8 @@ var shared = (function() {
     annotate: annotate,
     copyOf: copyOf,
     addBack: addBack,
+    needsPermission: needsPermission,
+    permitted: permitted,
     hubOf: hubOf,
     visibleId: visibleId,
     request: request,
@@ -186,6 +188,23 @@ var shared = (function() {
     });
   }
 
+  // Whether a shared list waits for your permission before it can be in your Google Tasks
+  function needsPermission() {
+    var any = false;
+    $.each(copies, function(hub, c) { if (c.wanted && c.state === 'needs_permission') any = true; });
+    return any;
+  }
+
+  // You've allowed it: those lists are made in your Google Tasks now. Said so at once,
+  // rather than once the server has done it.
+  function permitted() {
+    $.each(copies, function(hub, c) {
+      if (!c.wanted || c.state !== 'needs_permission') return;
+      c.state = 'new';
+      poke(PREFIX + hub);
+    });
+  }
+
   // Back into your Google Tasks, after you deleted it there
   function addBack(list, done, failed) {
     var hub = hubOf(list);
@@ -241,6 +260,7 @@ var shared = (function() {
     relink();
     if (before !== c.tasklist + ' ' + c.wanted && window.refreshAll) refreshAll(); // its Google list was made, or deleted
     if (window.copyChanged) copyChanged(hub);
+    if (answer.state === 'needs_permission' && window.askToAllow) askToAllow();
   }
 
   // Shared lists already shown from your Google Tasks before it was known they're
@@ -353,6 +373,7 @@ var shared = (function() {
           $.each(known, function(id, f) { if (!seen[id] && f.list.title) lost(f); });
         }
         if (mine) setCopies(mine);
+        if (mine && window.askToAllow) askToAllow();
         if (done) done();
         makeMissing();
         follow();
