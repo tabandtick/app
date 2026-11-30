@@ -272,7 +272,9 @@ function webAuth() {
   }
 
   // ask: ask again (prompt=consent), which is what makes Google give the server lasting
-  // permission once it's been given before
+  // permission once it's been given before. Logging in always asks: logging out takes
+  // that permission away (unless you're in a shared list), and Google gives it again
+  // only when asked, so without asking you'd be logged out an hour later.
   function login(done, choose, blocked, ask) {
     if (blocked || waiting.failed) return done(false, 'Google\u2019s sign-in script was blocked');
     if (!ready && window.google && google.accounts) ready = true;
@@ -285,7 +287,7 @@ function webAuth() {
       include_granted_scopes: true,
       ux_mode: 'popup',
       select_account: !!choose,
-      prompt: ask ? 'consent' : undefined,
+      prompt: ask ? (choose ? 'select_account consent' : 'consent') : undefined,
       login_hint: choose ? '' : hint,
       callback: function(response) {
         if (response.error) return done(false, response.error);
@@ -306,7 +308,7 @@ function webAuth() {
       if (token()) return done(true);
       fromCloud(function(ok, reason) { done(ok, reason || 'no token'); });
     },
-    login: function(done, choose) { login(done, choose); },
+    login: function(done, choose) { login(done, choose, false, true); },
     expired: function(done) {
       if (saved) keep($.extend({}, saved, { until: 0 }));
       fromCloud(function(ok) { done(ok, ok ? '' : 'expired'); }); // without it, a new token needs a click: see renew()
@@ -338,13 +340,13 @@ function webAuth() {
         return done(true);
       }
       keep(null);
-      if (cloud.has(email)) return fromCloud(function(ok) { ok ? done(true) : login(done, false); });
-      login(done, false);
+      if (cloud.has(email)) return fromCloud(function(ok) { ok ? done(true) : login(done, false, false, true); });
+      login(done, false, false, true);
     },
     add: function(done) {
       hint = '';
       keep(null);
-      login(done, true);
+      login(done, true, false, true);
     },
     forget: function(email) {
       cloud.signOut(email, true);
