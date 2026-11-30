@@ -940,6 +940,7 @@ await js(`window.calls = [];
     hasGrantedAllScopes: function() { return true; },
     initCodeClient: function(config) {
       calls.push('hint:' + config.login_hint);
+      window.renewPrompt = config.prompt;
       return { requestCode: function() { calls.push('choose:' + config.select_account); config.callback({ code: 'one-time' }); } };
     } } } };
   cloud.signIn = function(code, done) { calls.push('code:' + code); done({ access_token: 'new', expires_in: 3600, scope: '' }, 'alex@example.com'); };
@@ -949,6 +950,7 @@ await js(`window.calls = [];
 await key('Escape');
 check('without the cloud, a key in the last minutes renews the sign-in, for the same account, without asking', [await js('calls'), await js('auth.token()')],
   [['hint:alex@example.com', 'choose:false', 'code:one-time'], 'new']);
+check('...and doesn’t ask to agree again', await js('window.renewPrompt === undefined'), true);
 await key('Escape');
 check('...and not again while the new one is fresh', await js('calls.length'), 3);
 await js(`calls = []; cloud.has = function(email) { return email === 'alex@example.com'; };
@@ -1050,6 +1052,8 @@ check('its Log in button logs in, and the app replaces it', await homeNow(), [fa
 const accountsNow = () => js(`({ lists: $('#lists .name').map(function() { return this.textContent; }).get().join(), others: $('#other-accounts .other-account').map(function() { return $(this).attr('data-email'); }).get(), me: $('#account-email').text(), all: accounts().map(function(a) { return a.email; }) })`);
 check('logged in as one account', await accountsNow(), { lists: 'alex’s list', others: [], me: 'alex@example.com', all: ['alex@example.com'] });
 check('logging in keeps what you agreed to before', await js('lastConfig.include_granted_scopes'), true);
+check('...and asks Google to confirm it, so the server is given lasting permission again after logging out',
+  await js('lastConfig.prompt'), 'consent');
 check('the sign-in is kept, so closing the tab doesn’t log you out', await js(`JSON.parse(localStorage.getItem('tabandtick-token')).token`), 'token-alex@example.com');
 await js(`window.expiredAt = windows; auth.expired(function() {}); true`);
 await wait(100);
@@ -1058,6 +1062,7 @@ check('the menu offers another account', await js(`$('#add-account').is(':visibl
 await js(`choose = 'sam@example.com'; $('#add-account').click(); true`);
 await wait(400);
 check('adding one shows its lists, and lists the first', await accountsNow(), { lists: 'sam’s list', others: ['alex@example.com'], me: 'sam@example.com', all: ['alex@example.com', 'sam@example.com'] });
+check('...having asked which account, and for lasting permission', await js('lastConfig.prompt'), 'select_account consent');
 await js(`showList('sam-list', false); true`);
 await wait(200);
 const windowsBefore = await js('windows');
