@@ -22,7 +22,7 @@ export function cors(req: Request): Record<string, string> {
   const origin = req.headers.get('Origin') || '';
   const allowed = ORIGINS.some((re) => re.test(origin));
   return {
-    'Access-Control-Allow-Origin': allowed ? origin : 'https://tabandtick.github.io',
+    'Access-Control-Allow-Origin': allowed ? origin : 'https://tabandtick.com',
     'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
