@@ -4,12 +4,11 @@
 //   node tests/app.test.mjs        (Node 22 or later, and Chrome)
 //
 // Set CHROME to Chrome's path if it isn't where this looks.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join, dirname, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startChrome } from './chrome.mjs';
 
 const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
@@ -24,20 +23,9 @@ const server = createServer((req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = 'http://127.0.0.1:' + server.address().port + '/';
 
-const chromePath = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
-if (!chromePath) { console.error('Chrome not found: set CHROME to its path'); process.exit(2); }
-const dir = mkdtempSync(join(tmpdir(), 'tabandtick-test-'));
-const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir,
-  '--no-first-run', '--no-sandbox', '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
+const port = await startChrome('test');
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let targets;
-for (let i = 0; i < 300 && !targets; i++) { // up to a minute: Chrome can start slowly on GitHub
-  try {
-    const port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
-    targets = await (await fetch('http://127.0.0.1:' + port + '/json')).json();
-  } catch { await wait(200); }
-}
+const targets = await (await fetch('http://127.0.0.1:' + port + '/json')).json();
 const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
 await new Promise(r => ws.onopen = r);
 let id = 0; const pending = {};
@@ -1210,6 +1198,5 @@ check('...and coming back clears it', await js(`$('#message').is(':visible')`), 
 const errors = await js(`window.__errors || []`);
 check('no errors in the page', pageErrors.slice(0, 3), []);
 console.log(failures ? failures + ' failed' : 'all passed');
-ws.close(); chrome.kill(); server.close();
-try { rmSync(dir, { recursive: true, force: true }); } catch {}
-process.exit(failures ? 1 : 0);
+ws.close(); server.close();
+process.exit(failures ? 1 : 0); // which stops Chrome (chrome.mjs)

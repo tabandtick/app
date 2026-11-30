@@ -8,11 +8,11 @@
 //   node tests/shared.test.mjs        (Node 22 or later, Deno, Chrome, and Docker)
 // Without the local server running, it says so and stops.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join, dirname, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startChrome } from './chrome.mjs';
 
 const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -69,17 +69,8 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = 'http://127.0.0.1:' + server.address().port + '/';
 
 // ---- Chrome, and a tab for each person
-const chromePath = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
-if (!chromePath) { console.error('Chrome not found: set CHROME to its path'); process.exit(2); }
-const dir = mkdtempSync(join(tmpdir(), 'tabandtick-cloud-'));
-const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir,
-  '--no-first-run', '--no-sandbox', '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
+const port = await startChrome('cloud');
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let port;
-for (let i = 0; i < 300 && !port; i++) {
-  try { port = readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { await wait(200); }
-}
 const KEYS = { ArrowUp: 38, ArrowDown: 40, Tab: 9, Backspace: 8, Enter: 13, Escape: 27 };
 
 async function person(name, hash = '') {
@@ -367,6 +358,5 @@ await eventually('Alex deletes it, with its tasks, from the server and Google Ta
 check('no errors in any page', [...alex.errors, ...sam.errors, ...eve.errors], []);
 sql(`delete from public.lists; delete from auth.users where email like '%@example.com';`);
 console.log(failures ? failures + ' failed' : 'all passed');
-chrome.kill();
-deno.kill();
 server.close();
+process.exit(failures ? 1 : 0); // which stops Deno, and Chrome (chrome.mjs)
