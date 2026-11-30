@@ -589,6 +589,30 @@ function shareList(id) {
   if (!field.prop('disabled')) field.focus();
 }
 
+// Your shared lists can only be kept in your Google Tasks once you let Tab & Tick's
+// server reach them (in the extension, signing in doesn't). The share dialog has an
+// Allow, but it's easy to miss, so when one is waiting this asks, once a visit.
+var ALLOW_ASK = 'To keep shared lists in your Google Tasks too, Tab & Tick needs your permission.';
+var askedToAllow = false;
+
+function askToAllow() {
+  if (askedToAllow || !auth.allowServer || !shared.needsPermission()) return;
+  askedToAllow = true;
+  showMessage(ALLOW_ASK, 'Allow', function() { allowServer(); }, 30000);
+}
+
+// Asks Google to let the server keep your shared lists in your Google Tasks: then()
+// once it has, as they're being made there.
+function allowServer(then) {
+  if (!auth.allowServer) return;
+  auth.allowServer(currentAccount(), function(ok) {
+    if (!ok) return showMessage('Without permission, Tab & Tick can’t keep shared lists in your Google Tasks.', null, null, 8000);
+    if ($('#message span').text() === ALLOW_ASK) hideMessage();
+    shared.permitted();
+    if (then) then();
+  });
+}
+
 // The server said how your Google list for a shared list is: if it's in the share
 // dialog, it's shown.
 function copyChanged(hub) {
@@ -604,13 +628,7 @@ function showCopyState(id) {
   if (c.state === 'needs_permission') {
     text = 'To keep it in your Google Tasks, Tab & Tick needs your permission.';
     label = 'Allow';
-    action = function() {
-      if (!auth.allowServer) return;
-      auth.allowServer(currentAccount(), function(ok) {
-        if (!ok) return showMessage('Without permission, Tab & Tick can’t keep this list in your Google Tasks.', null, null, 8000);
-        shared.poke(id, function() { showCopyState(shared.visibleId(c.hub)); });
-      });
-    };
+    action = function() { allowServer(function() { showCopyState(id); }); };
   } else if (c.wanted === false) {
     text = 'It’s not in your Google Tasks.';
     label = 'Add it back';

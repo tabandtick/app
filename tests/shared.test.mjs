@@ -221,15 +221,22 @@ const sam = await person('sam', '#list=' + listId);
 await eventually('Sam sees the list, as Alex has it, from the server', async () => [await sidebar(sam), await seen(sam, 'Shopping'), await sam.js(`shared.isCloud(${cardOf('Shopping')}[0].list)`)],
   ['My Tasks, Shopping', 'Milk, Bread, -Seeded', true]);
 check('the link is gone from the address', await sam.js(`location.hash`), '');
+await eventually('Sam is asked for that permission, without having to find it in the share dialog',
+  () => sam.js(`[$('#message').is(':visible'), $('#message span').text(), $('#message button').text()]`),
+  [true, 'To keep shared lists in your Google Tasks too, Tab & Tick needs your permission.', 'Allow']);
 check('Sam’s list shows Alex', await sam.js(`${cardOf('Shopping')}.find('.sharers').attr('title')`), 'Shared with Alex');
 check('Sam’s menu says Leave, not Delete', await sam.js(`${cardOf('Shopping')}.find('[data-list-do=delete]').text()`), 'Leave list');
 await sam.js(`shareList(${cardOf('Shopping')}[0].list); true`);
 await eventually('the share dialog asks Sam’s permission for Google Tasks', () => sam.js(`[$('#share .copy-state span').text(), $('#share .copy-state button').text()]`),
   ['To keep it in your Google Tasks, Tab & Tick needs your permission.', 'Allow']);
-await sam.js(`$('#share .copy-state button').click(); true`);
+await sam.js(`window.copyTexts = []; var shown = showCopyState;
+  showCopyState = function(id) { shown(id); copyTexts.push($('#share .copy-state span').text()); };
+  $('#share .copy-state button').click(); true`);
 await eventually('Sam allows it: it’s made in Sam’s Google Tasks, and shown from there', async () => [(await inGoogle('sam', 'Shopping'))?.tasks, await sidebar(sam), await sam.js(`shared.isCloud(${cardOf('Shopping')}[0].list)`)],
   [['Milk', 'Bread', '  Seeded'], 'My Tasks, Shopping', false], 10000);
 check('as the dialog says', await sam.js(`$('#share .copy-state span').text()`), 'It’s in your Google Tasks too, kept up to date.');
+check('...having said at once that it was on its way', await sam.js(`copyTexts[0]`), 'Adding it to your Google Tasks…');
+check('and the ask in the message is gone', await sam.js(`$('#message').is(':visible') && $('#message span').text().indexOf('needs your permission') >= 0`), false);
 await sam.js(`$('#share .close').click(); true`);
 await eventually('still once, with its people', async () => [await sidebar(sam), await seen(sam, 'Shopping'), await sam.js(`${cardOf('Shopping')}.find('.sharers').attr('title')`)], ['My Tasks, Shopping', 'Milk, Bread, -Seeded', 'Shared with Alex']);
 
