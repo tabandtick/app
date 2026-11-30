@@ -3,8 +3,9 @@
 
     python3 tools/build-store.py OUT.zip
 
-It differs from this folder in two ways. The website's sign-in and Google's file
-picker are left out, as the store doesn't allow code from other sites. The manifest has no key, as the store
+It differs from this folder in three ways. The website's sign-in and Google's file
+picker are left out, as the store doesn't allow code from other sites. So are the
+website's own parts of index.html (its home page). The manifest has no key, as the store
 gives the extension its own ID, and CLIENT_ID is the OAuth client made for that ID.
 """
 import json, re, sys, zipfile
@@ -32,8 +33,11 @@ def extension_auth():
 
 def extension_page():
     # The same page: Tab & Tick's server (supabase.js, cloud.js) keeps shared lists in
-    # the extension too, though Chrome keeps it signed in
-    return (ROOT / 'index.html').read_text()
+    # the extension too, though Chrome keeps it signed in. Without the website's own
+    # parts, marked <!-- site --> ... <!-- /site -->: its home page, and what goes with it.
+    text = re.sub(r'[ \t]*<!-- site\b.*?<!-- /site -->[ \t]*\n', '', (ROOT / 'index.html').read_text(), flags=re.S)
+    assert 'id="home"' not in text and 'site.css' not in text and 'site --' not in text
+    return text
 
 
 def main():

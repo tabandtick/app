@@ -1,0 +1,263 @@
+/* Tab & Tick's own pages: the home page (#home in index.html, which the website shows
+   when you're not logged in) and the privacy, terms and support pages. Everything is
+   under .site, so none of it reaches the app around the home page. */
+
+.site {
+  --page: #f8fafd;
+  --text: #1f1f1f;
+  --muted: #444746;
+  --line: #c4c7c5;
+  --accent: #6d4bd8;
+  --on-accent: #fff;
+  color-scheme: light dark;
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--text);
+  font: 17px/1.5 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .site {
+    --page: #1b1b1b;
+    --text: #e3e3e3;
+    --muted: #c4c7c5;
+    --line: #444746;
+    --accent: #bea8fa;
+    --on-accent: #131314;
+  }
+}
+
+body.site {
+  margin: 0;
+}
+
+.site header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 16px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.site main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 6vh 20px 40px;
+  text-align: center;
+}
+
+.site h1 {
+  margin: 0 0 16px;
+  font-size: clamp(32px, 6vw, 52px);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.site .lead {
+  max-width: 600px;
+  margin: 0 auto 28px;
+  color: var(--muted);
+  font-size: 19px;
+  text-wrap: balance;
+}
+
+.site .button {
+  display: inline-block;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.site .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.site .button.secondary {
+  background: none;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.site .button:focus-visible,
+.site .log-in:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* In the home page's top corner */
+.site .log-in {
+  margin-left: auto;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Opened from a link to a shared list */
+.site .invite {
+  margin: -12px auto 24px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.site .demo .dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .site .demo .light {
+    display: none;
+  }
+
+  .site .demo .dark {
+    display: block;
+  }
+}
+
+.site .shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 32px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.site ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.site li {
+  color: var(--muted);
+}
+
+.site strong {
+  color: var(--text);
+}
+
+.site .tour {
+  margin: -16px 0 32px;
+  font-size: 15px;
+}
+
+.site .tour a {
+  color: var(--accent);
+}
+
+.site .keys {
+  max-width: 560px;
+  margin: 56px auto 0;
+}
+
+.site .keys h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+}
+
+.site .keys dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 20px;
+  margin: 0;
+  text-align: left;
+}
+
+.site .keys dt {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.site .keys dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.site .keys p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.site kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: inherit;
+  text-align: center;
+}
+
+.site footer {
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.site footer a {
+  color: inherit;
+}
+
+.site .home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.site .text {
+  max-width: 680px;
+  text-align: left;
+}
+
+.site .text h2 {
+  margin: 28px 0 6px;
+  font-size: 20px;
+}
+
+.site .text p {
+  margin: 0 0 12px;
+}
+
+.site .text a {
+  color: var(--accent);
+}
+
+.site .text .plain {
+  display: block;
+  margin: 0 0 12px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.site .text li {
+  color: inherit;
+}
