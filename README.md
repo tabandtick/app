@@ -149,9 +149,11 @@ dashboard, before tagging.
     python3 -m http.server 8080
 
 Pushes to `main` are published by GitHub Pages at https://tabandtick.com (the `CNAME`
-file; DNS is at Squarespace). The home page, privacy, terms and support pages are here
-too: `tabandtick.com` is the home page until you log in, then the app, and the parts
-marked `<!-- site -->` in `index.html` are left out of the extension.
+file; DNS is at Squarespace). This repo is the organisation's Pages site, so
+tabandtick.github.io also redirects there. The home page, privacy, terms and support
+pages are here too: `tabandtick.com` is the home page until you log in, then the app,
+and the parts marked `<!-- site -->` in `index.html` are left out of the extension.
+`app/` only sends the app's old address (`/app/`, which old share links use) on to `/`.
 
 Google sign-in only works from addresses listed under "Authorised JavaScript
 origins" for the OAuth client in `auth.js`, and the server's functions only answer the

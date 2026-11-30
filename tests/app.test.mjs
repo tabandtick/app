@@ -5,7 +5,7 @@
 //
 // Set CHROME to Chrome's path if it isn't where this looks.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, dirname, extname, normalize } from 'node:path';
@@ -15,7 +15,8 @@ const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '') || 'index.html';
-  const file = join(app, path);
+  let file = join(app, path);
+  if (file.startsWith(app) && existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html'); // as GitHub Pages does
   if (!file.startsWith(app) || !existsSync(file)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
   res.end(readFileSync(file));
@@ -91,6 +92,7 @@ async function loaded() {
 await cdp('Page.enable');
 await cdp('Runtime.enable'); // to hear of errors in the page
 await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] }); // whatever the computer is set to
 await cdp('Page.navigate', { url: base + 'index.html' });
 await loaded();
 await js(`
@@ -1102,6 +1104,10 @@ await cdp('Page.navigate', { url: base + '#list=abc123' }); // tabandtick.com/#l
 await loaded();
 check('a link to a shared list, logged out: the home page says to log in for it', [await js('homeAtStart'), await js(`$('#home .invite').is(':visible')`), await js('linkToOpen'), await js('location.hash')],
   [true, true, 'cloud:abc123', '']);
+await cdp('Page.navigate', { url: base + 'app/#list=abc123' }); // the old address, as the extension's Copy link made before 1.1.7
+await loaded();
+check('a link to the old address goes on to the same shared list', [await js('location.pathname'), await js(`$('#home .invite').is(':visible')`), await js('linkToOpen')],
+  ['/', true, 'cloud:abc123']);
 await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: homeProbe.result.identifier });
 
 // ---- The extension: Chrome's account through Chrome, others through Google's page for
