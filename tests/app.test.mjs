@@ -871,6 +871,16 @@ await js(`focusRow('Dentist tomorrow')`); await key('Enter');
 await wait(100);
 check('...and it isn’t read again until the title changes', await dated(), ['Dentist tomorrow', '']);
 
+// ---- Shared to Tab & Tick from another app on the phone (addShared; see mobile/)
+await reset([{ id: 's1', title: 'Older', position: '1' }]);
+await js(`window.log = []; addShared({ text: 'Look at this https://example.com/a', url: 'https://example.com/a', title: 'Example page' });
+  addShared({ text: 'Milk\\nand bread', url: '', title: '' }); true`);
+await wait(800);
+check('something shared from another app is a new task at the top, saved at once, its link in its notes', await js(`[
+  $('.claire .todo').filter(function() { return this.value; }).map(function() { return this.value + ' / ' + $(this).parent().find('.notes').val().replace(/\\n/g, ' | '); }).get(),
+  log.filter(function(l) { return /^make /.test(l); }).map(function(l) { return l.split('"')[1]; }), /^Added “Milk” to /.test($('#message span').text())]`),
+  [['Milk / and bread', 'Example page / Look at this | https://example.com/a', 'Older / '], ['Example page', 'Milk'], true]);
+
 // ---- Ticking, as in Google Tasks: a pause, ticked but not struck through, then the
 // row closes up and goes to Completed
 await reset([{ id: 'k1', title: 'Alpha', position: '1' }, { id: 'k2', title: 'Bravo', position: '2' }]);

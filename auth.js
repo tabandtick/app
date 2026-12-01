@@ -198,7 +198,10 @@ function extensionAuth() {
 // ---- In Tab & Tick's iPhone and Android app (mobile/), which shows this page and, before
 // it loads, sets window.tabandtickApp = { platform, version, post(message) }. The page
 // asks the app, by message, for what only an app can do; the app answers by calling
-// tabandtickApp.answer(id, value).
+// tabandtickApp.answer(id, value). The app also tells the page, by calling
+// tabandtickApp.tell(message), of what's come to it: { type: 'share', text, url, title }
+// for something shared to Tab & Tick from another app. It waits until the page says
+// it's ready (its lists are shown) to tell it.
 var inApp = (function() {
   var app = window.tabandtickApp;
   if (!app || typeof app.post !== 'function') return null;
@@ -208,9 +211,13 @@ var inApp = (function() {
     delete asked[id];
     if (done) done(value);
   };
+  app.tell = function(message) {
+    if (message && message.type === 'share' && window.addShared) addShared(message);
+  };
   document.documentElement.classList.add('in-app');
   return {
     platform: app.platform,
+    ready: function() { app.post({ type: 'ready' }); },
     // Opens a page in the phone's browser, made for signing in, until it goes to
     // tabandtick://...: done(that address), or done(null) if it was closed
     signIn: function(url, done) {

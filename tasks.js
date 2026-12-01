@@ -248,6 +248,7 @@ function start() {
     showAccounts();
     showLists();
     loadProfile();
+    if (inApp) inApp.ready(); // for anything shared to it meanwhile
     startShared();
     send('GET', 'users/@me/lists/@default', null, function(list) { defaultList = list.id; });
   }, function(status) {
@@ -2605,6 +2606,30 @@ function flush() {
 }
 
 $(window).on('pagehide', flush);
+
+// Something shared to Tab & Tick from another app on the phone (see inApp in auth.js):
+// { text, url, title }. A new task at the top of the list on screen, named by the
+// page's title or the text's first line, with the rest of the text and the link in its
+// notes, saved at once.
+function addShared(shared) {
+  var url = String(shared.url || ''), text = String(shared.text || ''), title = String(shared.title || '');
+  if (url) text = text.split(url).join(' ');
+  var lines = $.grep($.map(text.split(/\r?\n/), $.trim), function(line) { return !!line; });
+  if (!title) title = lines.shift() || url;
+  title = $.trim(title).slice(0, 1024);
+  if (!title) return;
+  var notes = lines.concat(url ? [url] : []).join('\n').slice(0, 8192);
+  var card = $('#cards .card.current').first();
+  if (!card.length || !card.is(':visible')) card = $('#cards .card').first();
+  if (!card.length) return showMessage('Show a list first, then share again.', null, null, 6000);
+  var row = taskRow({}, card), todo = row.children('.todo');
+  card.find('.claire').prepend(row);
+  setValues(todo, { title: title, notes: notes, due: '' });
+  refreshRows();
+  saveTask(todo);
+  var list = findList(card[0].list);
+  showMessage('Added “' + title + '” to ' + (list ? list.title : 'your list') + '.', null, null, 5000);
+}
 
 function newTask(card) {
   if (!signedIn()) return handleAuthClick();
