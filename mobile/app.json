@@ -41,7 +41,9 @@
           ],
           "iosShareExtensionName": "Tab & Tick Share"
         }
-      ]
+      ],
+      "expo-secure-store",
+      "./plugins/withSiri"
     ]
   }
 }

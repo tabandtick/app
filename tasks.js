@@ -689,7 +689,7 @@ function showSiriKeys() {
     if (rows.length) fill(rows[0].tasklist);
     keys.empty().append($.map(rows, function(k) {
       var made = new Date(k.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-      var said = 'Key made ' + made + (k.last_used_at ? ', last used ' + ago(Date.parse(k.last_used_at)) : ', not used yet');
+      var said = (k.label ? k.label + ': key' : 'Key') + ' made ' + made + (k.last_used_at ? ', last used ' + ago(Date.parse(k.last_used_at)) : ', not used yet');
       return $('<li></li>').append($('<span></span>').text(said), $('<button type="button">Remove</button>').attr('aria-label', 'Remove the key made ' + made).click(function() {
         shared.removeVoiceKey(k.id, showSiriKeys, function(status) { showFailure('Couldn’t remove that key.', status); });
       }))[0];
@@ -700,9 +700,9 @@ function showSiriKeys() {
 function makeSiriKey() {
   var dialog = $('#siri'), make = dialog.find('.make').prop('disabled', true);
   siriNote('');
-  shared.makeVoiceKey(dialog.find('select').val(), function(key) {
+  shared.makeVoiceKey(dialog.find('select').val(), null, function(made) {
     make.prop('disabled', false);
-    dialog.find('.key').text(key);
+    dialog.find('.key').text(made.key);
     dialog.find('.key-made').prop('hidden', false);
     showSiriKeys();
   }, function(status, code, why) {
@@ -857,7 +857,31 @@ function tickAll(todos, done) {
 }
 
 function logOut() {
-  settle('Log out anyway', endSession);
+  forgetAppSiriKey(function() { settle('Log out anyway', endSession); });
+}
+
+// ---- Siri in the iPhone app: "Hey Siri, add a task in Tab & Tick" adds it through the
+// server (supabase/functions/voice) with a key of the app's own, made here when the app
+// asks for one (see inApp in auth.js) and kept by the app. Logging out removes it, so
+// that Siri stops, and the server forgets your sign-in if nothing else needs it.
+function appSiriKey() {
+  return 'tabandtick-app-siri:' + currentAccount();
+}
+
+function giveAppSiriKey() {
+  if (!inApp || !currentAccount()) return;
+  shared.makeVoiceKey(null, inApp.platform === 'ios' ? 'iPhone app' : 'Phone app', function(made) {
+    try { localStorage.setItem(appSiriKey(), made.id); } catch (e) { /* storage is blocked */ }
+    inApp.giveSiriKey(made.key);
+  }, function() { /* without one, Siri says to open Tab & Tick, which asks again */ });
+}
+
+function forgetAppSiriKey(done) {
+  var id = null;
+  try { id = localStorage.getItem(appSiriKey()); localStorage.removeItem(appSiriKey()); } catch (e) { /* storage is blocked */ }
+  if (!inApp || !id) return done();
+  inApp.giveSiriKey(null);
+  shared.removeVoiceKey(id, done, done);
 }
 
 // Forget everything on screen, as for logging out or switching account.

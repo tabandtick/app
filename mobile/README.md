@@ -13,6 +13,11 @@ does, without a new app.
   Mail...) adds it as a task, in the list on screen: named by the page's title or the
   text's first line, with the link in its notes (`expo-share-intent`, then `addFromShare`
   in `../tasks.js`, once the page has said it's ready).
+- **Siri, on iPhone.** "Hey Siri, add a task in Tab & Tick": Siri asks what, and the
+  server adds it (`supabase/functions/voice`), without opening the app. The App Intent is
+  `siri/AddTaskIntent.swift`, put in the app's own target by `plugins/withSiri.js`. It
+  uses a key the page makes when the app asks for one after logging in, kept in the
+  keychain (`expo-secure-store`); logging out removes it.
 - **Links** away from the app itself (help, privacy, other sites) open in the phone's
   browser.
 

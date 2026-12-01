@@ -1073,17 +1073,18 @@ var shared = (function() {
 
   // ---- Siri: keys for the shortcut that adds tasks (see supabase/functions/voice)
 
-  // Yours: done([{ id, tasklist, created_at, last_used_at }])
+  // Yours: done([{ id, tasklist, label, created_at, last_used_at }])
   function voiceKeys(done, failed) {
     if (!client()) return later(failed, 401);
-    answer(db.from('voice_keys').select('id,tasklist,created_at,last_used_at').order('created_at'), done, failed);
+    answer(db.from('voice_keys').select('id,tasklist,label,created_at,last_used_at').order('created_at'), done, failed);
   }
 
-  // A new one, given this once: done(key). failed(status, code, why), why being
+  // A new one, given this once: done({ id, key }). label says where it's used, if Tab
+  // & Tick made it there ('iPhone app'). failed(status, code, why), why being
   // 'no_google' if the server doesn't have your Google sign-in to add tasks with.
-  function makeVoiceKey(tasklist, done, failed) {
+  function makeVoiceKey(tasklist, label, done, failed) {
     if (!client()) return later(failed, 401);
-    answer(db.rpc('make_voice_key', { tasklist: tasklist || null }), done, failed);
+    answer(db.rpc('make_voice_key', { tasklist: tasklist || null, label: label || null }), done, failed);
   }
 
   // The list they add to, for all your keys (one per device, but one choice)

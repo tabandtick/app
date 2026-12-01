@@ -194,8 +194,8 @@ select pg_temp.refused($$select public.make_voice_key('gl-sam')$$, 'no key witho
 reset role;
 insert into public.google_tokens (google_sub, refresh_token) values ('g-sam', 'sealed');
 select pg_temp.be('sam');
-select pg_temp.check(public.make_voice_key('gl-sam') ~ '^tt_[0-9a-f]{48}$', 'Sam makes a key, given once');
-select pg_temp.check((select count(*) from public.voice_keys) = 1 and (select tasklist from public.voice_keys) = 'gl-sam', 'Sam sees it, and the list it adds to');
+select pg_temp.check((public.make_voice_key('gl-sam', 'iPhone app') ->> 'key') ~ '^tt_[0-9a-f]{48}$', 'Sam makes a key, given once');
+select pg_temp.check((select count(*) from public.voice_keys) = 1 and (select tasklist || ' ' || label from public.voice_keys) = 'gl-sam iPhone app', 'Sam sees it, the list it adds to, and where it''s used');
 select pg_temp.refused($$select hash from public.voice_keys$$, 'but not its hash');
 update public.voice_keys set tasklist = 'gl-sam-2' where id is not null;
 select pg_temp.check((select tasklist from public.voice_keys) = 'gl-sam-2', 'Sam changes the list it adds to');

@@ -6,9 +6,13 @@
 // The app tells the page (tabandtickApp.tell) of what's come to it, once the page has
 // said { type: 'ready' }:
 //   { type: 'share', text, url, title }  something shared to Tab & Tick from another app
+//   { type: 'needSiriKey' }  on iPhone, if the app has no key for Siri, which the page
+//     then makes and sends: { type: 'siriKey', key } (null to forget it). Siri's own part,
+//     "Hey Siri, add a task in Tab & Tick", is siri/AddTaskIntent.swift.
 // Links away from the app itself (help, privacy, other sites) open in the phone's browser.
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
+import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { useShareIntent } from 'expo-share-intent';
 import { type ComponentType, type Ref, useEffect, useRef } from 'react';
@@ -22,6 +26,9 @@ const WebView = NativeWebView as unknown as ComponentType<WebViewProps & { ref?:
 
 const SITE = new URL(process.env.EXPO_PUBLIC_SITE || 'https://tabandtick.com/');
 const SIGNED_IN = 'tabandtick://signed-in';
+// Where Siri's key is kept, as siri/AddTaskIntent.swift reads it: readable once the
+// phone has been unlocked since starting, so Siri can use it
+const SIRI_KEY = { keychainService: 'tabandtick-siri', keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 
 // Set before the page's own scripts run: how it talks to the app
 const BRIDGE = `window.tabandtickApp = {
@@ -79,7 +86,7 @@ export default function App() {
   }, []);
 
   async function onMessage(event: WebViewMessageEvent) {
-    let message: { type?: string; id?: string; url?: string };
+    let message: { type?: string; id?: string; url?: string; key?: string | null };
     try {
       message = JSON.parse(event.nativeEvent.data);
     } catch {
@@ -88,6 +95,11 @@ export default function App() {
     if (message.type === 'ready') {
       ready.current = true;
       waiting.current.splice(0).forEach(tell);
+      if (Platform.OS === 'ios' && !(await SecureStore.getItemAsync('key', SIRI_KEY).catch(() => null))) tell({ type: 'needSiriKey' });
+    }
+    if (message.type === 'siriKey' && Platform.OS === 'ios') {
+      if (typeof message.key === 'string' && /^tt_[0-9a-f]{48}$/.test(message.key)) await SecureStore.setItemAsync('key', message.key, SIRI_KEY).catch(() => {});
+      else if (message.key === null) await SecureStore.deleteItemAsync('key', SIRI_KEY).catch(() => {});
     }
     if (message.type === 'signIn' && typeof message.url === 'string' && message.url.startsWith('https://accounts.google.com/')) {
       let answer: string | null = null;
