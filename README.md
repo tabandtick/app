@@ -52,7 +52,8 @@ Tasks app and "Hey Google" too. **Share** on any list but your first shares that
 **Create shared list** in the sidebar makes a new one. You add people by their Google
 email and send them the link; the list appears in their Google Tasks once they open it.
 Changes made in Tab & Tick reach the others in moments, and those made in Google's own
-apps within about a minute. When two people change the same task at once, both changes
+apps within about a minute. As in Google Docs, the faces by **Share** are ringed for
+those who have the list open now, and a face on a task shows who is typing in it. When two people change the same task at once, both changes
 are kept unless they changed the same thing, when the later wins; an edit beats a
 delete. Until the server has your permission to reach your Google Tasks (the share
 dialog asks), or if you delete your copy there, Tab & Tick shows the list from the
@@ -179,7 +180,9 @@ made in Google's own apps, which Google doesn't announce.
 While a shared list is open, its people's pages also tell each other of each change as
 it's made, on the list's private Realtime channel (`live:` and the list's id), so it
 shows at once, ahead of the sync. Only the list's people may use it
-(`…_live_channels.sql`).
+(`…_live_channels.sql`). Each page also says there whether it has the list open, and
+which task it's typing in, when that changes and every 20 seconds. (Realtime's own
+presence allows each page only 5 changes in 30 seconds, then closes the channel.)
 
     supabase db push --remote                 # the tables, in supabase/migrations
     supabase functions deploy google-copies   # each function in supabase/functions

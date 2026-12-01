@@ -333,6 +333,7 @@ function showTabs() {
   }).get(), $('<button type="button" class="tab new-list-tab"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>New list</button>'));
   var on = $('#list-tabs .tab.on')[0];
   if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  shared.showing(); // a shared list on screen, or no longer
 }
 
 function chooseTab(id) {
@@ -667,18 +668,49 @@ function face(person, size) {
   return img;
 }
 
-// The faces of who else has a shared list, by its Share button, as in Google Docs.
-// Pass who if already known.
+// The faces of who else has a shared list, by its Share button, as in Google Docs:
+// those who have it open now first, ringed. Pass who if already known.
 function showSharers(card, who) {
   if (!card.length || !card.hasClass('shared')) return;
   if (!who) return shared.people(card[0].list, function(all) { showSharers(card, all); }, function() {});
-  var me = currentAccount(), others = $.grep(who, function(p) { return p.type === 'user' && p.email !== me; });
+  card[0].sharers = who;
+  var me = shared.me(), email = currentAccount(), open = {};
+  $.each(shared.here(card[0].list), function(i, h) { open[h.person.email] = true; });
+  var others = $.grep(who, function(p) { return p.type === 'user' && (me ? p.user !== me : p.email !== email); });
+  others = $.grep(others, function(p) { return open[p.email]; }).concat($.grep(others, function(p) { return !open[p.email]; }));
   var shown = others.slice(0, 3), more = others.length - shown.length;
   var names = $.map(others, function(p) { return p.name || p.email; });
-  card.find('.sharers').empty().attr('title', names.length ? 'Shared with ' + names.join(', ') : null)
-    .attr('aria-label', names.length ? 'Shared with ' + names.join(', ') : null)
-    .append($.map(shown, function(p) { return face(p, 28)[0]; }))
+  var here = $.map($.grep(others, function(p) { return open[p.email]; }), function(p) { return p.name || p.email; });
+  var said = names.length ? 'Shared with ' + names.join(', ') + (here.length ? '. ' + here.join(', ') + (here.length === 1 ? ' has' : ' have') + ' it open now' : '') : null;
+  card.find('.sharers').empty().attr({ title: said, 'aria-label': said })
+    .append($.map(shown, function(p) { return face(p, 28).toggleClass('here', !!open[p.email])[0]; }))
     .append(more > 0 ? $('<span class="face more-people" aria-hidden="true"></span>').text('+' + more) : null);
+}
+
+// Who has a shared list open has changed, or the task one of them is typing in
+function showHere(listId) {
+  var card = cardFor(listId);
+  if (!card.length) return;
+  if (card[0].sharers) showSharers(card, card[0].sharers);
+  showEditors(card);
+}
+
+// The face of whoever is typing in a task, on it (see shared.here)
+function showEditors(card) {
+  card.find('.face.editor').remove();
+  if (!card.hasClass('shared')) return;
+  $.each(shared.here(card[0].list), function(i, h) {
+    var row = rowFor(card, h.row), said = (h.person.name || h.person.email) + ' is editing this';
+    if (!row.length) return;
+    row.children('.more').before(face(h.person, 18).addClass('editor').attr({ title: said, role: 'img', 'aria-label': said, 'aria-hidden': null }));
+  });
+}
+
+// Tell the others in a shared list which task you're typing in, or (with no row) that
+// you've left it
+function tellEditing(card, row) {
+  if (!card || !card.length || !shared.isShared(card[0].list)) return;
+  shared.editing(card[0].list, row ? row.children('.todo').attr('id') || null : null);
 }
 
 // A link to a shared list: tabandtick.com/#list=<its id>. Kept until you're logged
@@ -965,6 +997,7 @@ function showTasks(card, tasks) {
     else open.prepend(row);
   });
   card.find('.done').show();
+  showEditors(card);
   refreshRows();
 }
 
