@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
 
     // The app's sign-in comes back through the phone's browser, so it uses PKCE: the
     // code is no use without the secret only the page that asked for it knows
-    const pkce = typeof code_verifier === 'string' && /^[A-Za-z0-9._~-]{43,128}$/.test(code_verifier) ? { code_verifier } : {};
+    const pkce: Record<string, string> = typeof code_verifier === 'string' && /^[A-Za-z0-9._~-]{43,128}$/.test(code_verifier) ? { code_verifier } : {};
     const answer = await google({ code, grant_type: 'authorization_code', redirect_uri: redirect, ...pkce });
     if (!answer.access_token || !answer.id_token) {
       return reply(req, 400, { error: answer.error || 'no_token', reason: answer.error_description || '' });
