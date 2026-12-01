@@ -27,6 +27,7 @@ export function typedDate(text: string, now: Date): { title: string; due: string
   const after = (days: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
   const weekday = '(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|rsday|urday|sday)?';
   const month = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+  const NUMBERS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   // The next such day, this year or next; none if it isn't a real date
   const dayOf = (day: number, name: string) => {
     const m = MONTHS.indexOf((name || '').slice(0, 3));
@@ -39,17 +40,20 @@ export function typedDate(text: string, now: Date): { title: string; due: string
     [/^(?:today|tod)$/, () => today],
     [/^(?:tomorrow|tmrw|tmr|tomorow)$/, () => after(1)],
     [/^next week$/, () => after(((8 - today.getDay()) % 7) || 7)], // Monday
-    [new RegExp('^(next )?' + weekday + '$'), (m) => {
+    [new RegExp('^(next |this )?' + weekday + '$'), (m) => {
       const want = WEEKDAYS.indexOf(m[2].slice(0, 3)), ahead = ((want - today.getDay() + 7) % 7) || 7;
-      return after(ahead + (m[1] ? 7 : 0));
+      return after(ahead + (m[1] === 'next ' ? 7 : 0));
     }],
-    [/^in (\d{1,3}) (day|days|week|weeks)$/, (m) => after(+m[1] * (m[2].charAt(0) === 'w' ? 7 : 1))],
-    [new RegExp('^(\\d{1,2})(?:st|nd|rd|th)? ' + month + '$'), (m) => dayOf(+m[1], m[2])],
-    [new RegExp('^' + month + ' (\\d{1,2})(?:st|nd|rd|th)?$'), (m) => dayOf(+m[2], m[1])],
+    [/^in (\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten) (day|days|week|weeks)$/, (m) => {
+      const n = /^\d/.test(m[1]) ? +m[1] : Math.max(1, NUMBERS.indexOf(m[1]));
+      return after(n * (m[2].charAt(0) === 'w' ? 7 : 1));
+    }],
+    [new RegExp('^(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ' + month + '$'), (m) => dayOf(+m[1], m[2])],
+    [new RegExp('^' + month + ' (?:the )?(\\d{1,2})(?:st|nd|rd|th)?$'), (m) => dayOf(+m[2], m[1])],
     [/^(\d{1,2})\/(\d{1,2})$/, (m) => dayOf(+m[1], MONTHS[+m[2] - 1])], // day/month, as in the UK
   ];
   const words = text.replace(/\s+$/, '').split(/\s+/);
-  for (let take = Math.min(3, words.length - 1); take >= 1; take--) { // the longest ending first
+  for (let take = Math.min(4, words.length - 1); take >= 1; take--) { // the longest ending first
     const end = words.slice(-take).join(' ').toLowerCase(), rest = words.slice(0, -take);
     for (const [re, read] of rules) {
       const m = end.match(re), date = m && read(m);

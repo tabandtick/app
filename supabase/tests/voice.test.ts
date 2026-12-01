@@ -27,6 +27,7 @@ Deno.test('what was said: the task, the list named, and a date at the end', () =
   assertEquals(read('Dentist to Personal tomorrow'), ['Dentist', 'Personal', '2026-12-01']);
   assertEquals(read('Pay rent fri to Personal'), ['Pay rent', 'Personal', '2026-12-04']);
   assertEquals(read('Mum’s birthday on 5 Dec'), ['Mum’s birthday', null, '2026-12-05']);
+  assertEquals(read('Mum’s birthday on the 5th of December to Personal.'), ['Mum’s birthday', 'Personal', '2026-12-05']);
   assertEquals(read('“Tomorrow”'), ['Tomorrow', null, null]); // a date and nothing else is the title
   assertEquals(read('  '), ['', null, null]);
 });
@@ -38,7 +39,8 @@ Deno.test('dates are read as Tab & Tick reads them', async () => {
   const iso = app.slice(app.indexOf('function isoDay('), app.indexOf('\n}\n', app.indexOf('function isoDay(')) + 3);
   const appTypedDate = new Function(iso + app.slice(from, to) + 'return typedDate;')();
   const phrases = ['Pay rent fri', 'Dentist tomorrow', 'Birthday on 5 dec', 'Taxes 31/1', 'Call in 2 weeks', 'Plan next week', 'Gym next tuesday',
-    'Party dec 24th', 'Today', 'Nothing here', 'Leap 29/2', 'Bad 31/4', 'Lunch tod', 'Run due sat', 'x in 10 days', 'Sale 1st jan', 'Meet sun'];
+    'Party dec 24th', 'Today', 'Nothing here', 'Leap 29/2', 'Bad 31/4', 'Lunch tod', 'Run due sat', 'x in 10 days', 'Sale 1st jan', 'Meet sun',
+    'Birthday on the 5th of December', 'Party December the 24th', 'Pay this Friday', 'Trip in two weeks', 'Call in a day', 'Odd the 30th of February', 'in an hour'];
   for (const now of [MON, new Date(2026, 11, 31), new Date(2028, 1, 28), new Date(2026, 5, 7)]) {
     for (const p of phrases) assertEquals(typedDate(p, now), appTypedDate(p, now), p + ' on ' + now.toDateString());
   }
