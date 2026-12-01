@@ -1189,6 +1189,55 @@ await js(`googleSession = true; switchAccount('main@example.com'); true`);
 await wait(400);
 await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fakeChrome.result.identifier });
 
+// ---- In Tab & Tick's iPhone and Android app (mobile/), which shows this page and sets
+// window.tabandtickApp before it loads. Google won't sign in inside the app, so the page
+// asks the app to open Google's page in the phone's browser, which comes back through
+// tabandtick.com/signed-in/ with a code that's no use without this page's secret (PKCE).
+const fakeApp = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `
+  window.tabandtickApp = { platform: 'ios', version: '1.0.0', post: function(m) { (window.appPosts = window.appPosts || []).push(m); } };` });
+await js(`localStorage.clear(); localStorage.setItem('tabandtick-logged-out', '1'); true`);
+await cdp('Page.navigate', { url: base + 'index.html' });
+await loaded();
+check('in the app, the page knows, and offers no Chrome Web Store', await js(`[document.documentElement.classList.contains('in-app'), $('#home a').filter(function() { return /chromewebstore/.test(this.href); }).is(':visible')]`), [true, false]);
+await js(`window.signIns = [];
+  cloud.signIn = function(code, done, from) { signIns.push([code, from]); done({ access_token: 'app-token', expires_in: 3600, scope: '', kept: true }, 'alex@example.com'); };
+  auth.login(function(ok, reason) { window.loginResult = [ok, reason]; }); true`);
+await wait(100);
+const asked = await js(`(function() {
+  var m = appPosts[0], u = new URL(m.url), q = u.searchParams;
+  window.askedState = q.get('state'); window.askedChallenge = q.get('code_challenge'); window.askedId = m.id;
+  return [m.type, u.origin + u.pathname, q.get('client_id') === CLIENT_ID, q.get('redirect_uri'), q.get('response_type'), q.get('access_type'), q.get('prompt'),
+    q.get('code_challenge_method'), /^app-[\\w-]{20,}$/.test(q.get('state')), q.get('scope') === SCOPES];
+})()`);
+check('logging in asks the app to open Google’s page, coming back to tabandtick.com/signed-in/, with PKCE', asked,
+  ['signIn', 'https://accounts.google.com/o/oauth2/v2/auth', true, 'https://tabandtick.com/signed-in/', 'code', 'offline', 'consent', 'S256', true, true]);
+await js(`tabandtickApp.answer(askedId, 'tabandtick://signed-in?state=' + askedState + 'x&code=stolen&scope=' + encodeURIComponent(SCOPES)); true`);
+check('a code for another sign-in isn’t taken', [await js('loginResult'), await js('signIns.length')], [[false, 'not this sign-in'], 0]);
+await js(`appPosts = []; auth.login(function(ok, reason) { window.loginResult = [ok, reason]; }); true`);
+await wait(100);
+await js(`(function() { var q = new URL(appPosts[0].url).searchParams; window.askedState = q.get('state'); window.askedChallenge = q.get('code_challenge');
+  tabandtickApp.answer(appPosts[0].id, 'tabandtick://signed-in?state=' + askedState + '&code=c1&scope=' + encodeURIComponent(SCOPES)); })(); true`);
+await wait(100);
+check('the app brings back the code: the server gets it with the secret and where it came back to', await js(`(function() {
+  var from = signIns[0][1];
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(from.verifier)).then(function(h) {
+    var challenge = btoa(String.fromCharCode.apply(null, new Uint8Array(h))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+    return [loginResult, signIns[0][0], from.redirect, challenge === askedChallenge, auth.token()];
+  });
+})()`), [[true, ''], 'c1', 'https://tabandtick.com/signed-in/', true, 'app-token']);
+await js(`appPosts = []; auth.login(function(ok, reason) { window.loginResult = [ok, reason]; }); true`);
+await wait(100);
+await js(`tabandtickApp.answer(appPosts[0].id, null); true`);
+check('closing Google’s page logs nothing in', await js('loginResult'), [false, 'closed']);
+await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fakeApp.result.identifier });
+await cdp('Page.navigate', { url: base + 'signed-in/?state=app-abc_123&code=c2&scope=x' });
+await wait(300);
+check('tabandtick.com/signed-in/ hands an app sign-in on to the app', await js(`[back, !document.getElementById('back').hidden, document.querySelector('#back a').getAttribute('href')]`),
+  ['tabandtick://signed-in?state=app-abc_123&code=c2&scope=x', true, 'tabandtick://signed-in?state=app-abc_123&code=c2&scope=x']);
+await cdp('Page.navigate', { url: base + 'signed-in/?state=other&code=c3' });
+await wait(300);
+check('...and nothing else', await js(`[back, !document.getElementById('nothing').hidden]`), [null, true]);
+
 // ---- Without a connection: the website opens from its kept files, and says it's offline
 await js(`localStorage.clear(); localStorage.setItem('tabandtick-logged-out', '1'); true`);
 await cdp('Page.navigate', { url: base + 'index.html' });

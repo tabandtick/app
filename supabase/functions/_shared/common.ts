@@ -15,8 +15,9 @@ export function later(work: PromiseLike<unknown>): void {
 // extension, and local copies for development
 const ORIGINS = [/^https:\/\/tabandtick\.com$/, /^https:\/\/tabandtick\.github\.io$/, /^chrome-extension:\/\/amidicalcieolbecimlogomhnokopigp$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 
-// Where Google's window may send its code: the website's popup, or the extension's page
-export const REDIRECTS = new Set(['postmessage', 'https://amidicalcieolbecimlogomhnokopigp.chromiumapp.org/']);
+// Where Google's window may send its code: the website's popup, the extension's page, or
+// the page that hands it on to Tab & Tick's iPhone and Android app (signed-in/)
+export const REDIRECTS = new Set(['postmessage', 'https://amidicalcieolbecimlogomhnokopigp.chromiumapp.org/', 'https://tabandtick.com/signed-in/']);
 
 export function cors(req: Request): Record<string, string> {
   const origin = req.headers.get('Origin') || '';

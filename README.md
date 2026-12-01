@@ -107,6 +107,7 @@ to delete anything once that time is up, or when the page closes.
 | `shared.js` | Shared lists: which of your Google lists are shared, telling the server of changes, and showing a list from the server (answering as Google Tasks would) until it's in your Google Tasks |
 | `script.js` | Buttons, keys, dragging and counts |
 | `manifest.json`, `icons/` | The Chrome extension. The add-task icon is from Material Symbols, under the Apache License 2.0 in `icons/LICENSE-material-symbols.txt` |
+| `mobile/` | The iPhone and Android app: the website, shown full screen, signing in through the phone's browser (see `mobile/README.md`). `signed-in/` hands Google's answer on to it |
 | `jquery.js` | jQuery 3.7.1 |
 
 ## The extension
