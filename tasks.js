@@ -1649,6 +1649,44 @@ function sayHeard() {
   showMessage(text + '.', null, null, 5000);
 }
 
+// Someone else's change to a task in a shared list, shown at once: your own Google list
+// takes a few seconds more to catch up, and is then shown again (see heard() in
+// shared.js). change: { title, notes, due, status, completed, deleted, by, at }. A task
+// you're in the middle of is left for then. So are unticks: a ticked task isn't on show.
+function heardTask(listId, id, change) {
+  var card = cardFor(listId), todo = card.find('.todo').filter(function() { return this.id === id; });
+  if (!todo.length || !card[0].loaded || isRemoved(id)) return;
+  var el = todo[0], row = todo.parent();
+  if (el.saving || el.deleted || isUnsaved(todo) || row.hasClass('leaving') || $.contains(row[0], document.activeElement)) return;
+  if (el.changedBy === shared.me() && Date.parse(el.changedAt) > Date.parse(change.at)) return; // yours is newer: it'll win
+  var open = row.closest('.claire').length > 0, done = todo.hasClass('checked');
+  if (change.deleted || (open && !done && change.status === 'completed' && !(row.hasClass('subtask') && openParent(todo).length))) {
+    // Gone from the open tasks, as when it's loaded again: its subtasks stay, not indented
+    var kids = open ? subtaskRows(todo).filter(function() { return !$(this).children('.todo').hasClass('checked'); }) : $();
+    subtaskRows(todo).not(kids).remove();
+    kids.removeClass('subtask').each(function() { $(this).children('.todo')[0].parentTask = undefined; });
+    row.remove();
+    refreshRows(); // Completed's count follows with the reload: Google can't say it yet
+    return;
+  }
+  if (open && !done && change.status === 'completed') { // a subtask: it stays under its parent, ticked
+    todo.addClass('checked');
+    row.children('input[type=checkbox]').prop('checked', true);
+    el.completedAt = change.completed || new Date().toISOString();
+  }
+  var due = (change.due || '').slice(0, 10);
+  todo.val(text(change.title));
+  row.find('.notes').val(text(change.notes));
+  row.find('.due').val(due);
+  el.saved = { title: todo.val(), notes: row.find('.notes').val(), due: due };
+  el.lastTitle = todo.val();
+  el.changedBy = change.by;
+  el.changedAt = change.at;
+  renderMeta(row);
+  showChanger(row);
+  refreshRows();
+}
+
 function autosize(todo) {
   var el = todo[0];
   if (!el || !el.offsetParent) return; // hidden

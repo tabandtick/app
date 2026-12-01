@@ -3,8 +3,8 @@
 // Tick's server (Supabase) keeps them matched, through a record of the list in the
 // middle: see supabase/functions/_shared/copies.ts. Here, a shared list is then just
 // your Google list (linked), with people. After each change to it the server is told
-// (poke), and when someone else changes it, Realtime says so: the server is asked to
-// bring your Google list up to date, and it's shown again.
+// (poke), and when someone else changes it, Realtime says so: the change is shown at
+// once, the server is asked to bring your Google list up to date, and it's shown again.
 //
 // Until your Google list is made (or if you deleted it, or the server hasn't your
 // permission), the list is shown from the server instead, with the id 'cloud:' and its
@@ -289,7 +289,12 @@ var shared = (function() {
     load(hub, function(f) {
       answer(db.from('google_copy_tasks').select('task_id,google_id').eq('list_id', hub).eq('user_id', me).limit(10000), function(rows) {
         var byGoogle = {};
-        $.each(rows || [], function(i, r) { if (r.google_id) byGoogle[r.google_id] = r.task_id; });
+        f.googleIds = {}; // and the other way, for showing others' changes at once: see heard()
+        $.each(rows || [], function(i, r) {
+          if (!r.google_id) return;
+          byGoogle[r.google_id] = r.task_id;
+          f.googleIds[r.task_id] = r.google_id;
+        });
         $.each(items, function(i, item) {
           var t = f.tasks[byGoogle[item.id]];
           if (t && t.changedBy) item.changedBy = t.changedBy;
@@ -475,8 +480,16 @@ var shared = (function() {
     var after = f.tasks[row.id] ? JSON.stringify(f.tasks[row.id]) : '';
     if (before === after) return; // our own, coming back
     if (!isCloud(shown)) {
-      // Shown as your Google list: once the server has brought it up to date, again
-      if (theirs) poke(shown, function() { var card = cardFor(shown); if (card.length && card[0].loaded) reloadSoon(card); });
+      if (!theirs) return;
+      // Shown as your Google list: shown at once (see heardTask in tasks.js), then again
+      // once the server has brought your Google list up to date. New tasks, and moves,
+      // wait for that: they're not in your Google list yet.
+      var googleId = f.googleIds && f.googleIds[row.id];
+      if (googleId && window.heardTask) {
+        heardTask(shown, googleId, { title: row.title || '', notes: row.notes || '', due: row.due || '', status: row.status,
+          completed: row.completed, deleted: !!row.deleted_at, by: row.updated_by, at: row.updated });
+      }
+      poke(shown, function() { var card = cardFor(shown); if (card.length && card[0].loaded) reloadSoon(card); });
       return;
     }
     f.stale = true;

@@ -348,6 +348,23 @@ await eventually('and it’s back in Sam’s Google Tasks', async () => [(await 
   [['Brown bread', 'x Butter (salted)', 'x Milk', 'x Seeded'], false], 10000);
 await sam.js(`$('#share')[0].close(); true`);
 
+// Others' changes show at once, before your own Google list has caught up. Alex's
+// page waits for its syncs here, so it can't load the list again: Realtime alone has to.
+await alex.js(`hideMessage(); window.held = []; window.sync = cloud.syncCopy;
+  cloud.syncCopy = function(email, list, done) { held.push([email, list, done]); };
+  window.reloads = 0; window.reloadAsUsual = reload; reload = function(card) { reloads++; return reloadAsUsual(card); }; true`);
+await sam.js(`hideMessage(); var t = ${row('Food shop', 'Brown bread')}; t.focus(); t.setCursorPosition(11); true`);
+await sam.type(' (sliced)');
+await sam.js(`document.activeElement.blur(); true`);
+await eventually('Sam renames a task: Alex sees it at once, not waiting for Google', () => seen(alex, 'Food shop'), 'Brown bread (sliced), -Butter (salted) x, -Seeded x', 6000);
+check('...with Sam’s face by it', await alex.js(`${row('Food shop', 'Brown bread (sliced)')}.siblings('.changer').attr('aria-label').replace(/, .*/, '')`), 'Sam changed this');
+check('...without Alex’s page loading the list again', await alex.js(`reloads`), 0);
+await sam.js(`${row('Food shop', 'Brown bread (sliced)')}.siblings('input[type=checkbox]').click(); true`);
+await eventually('Sam ticks it: it goes from Alex’s open tasks at once, its ticked subtasks with it', () => seen(alex, 'Food shop'), '', 6000);
+await alex.js(`reload = reloadAsUsual; cloud.syncCopy = sync; held.splice(0).forEach(function(a) { sync.apply(null, a); }); true`);
+await eventually('then Alex’s Google list catches up, and the page stays as it was', async () => [(await inGoogle('alex', 'Food shop')).tasks, await seen(alex, 'Food shop')],
+  [['x Brown bread (sliced)', 'x Butter (salted)', 'x Milk', 'x Seeded'], ''], 10000);
+
 // Sam leaves; Alex deletes
 await sam.js(`shared.remove(${cardOf('Food shop')}[0].list); true`);
 await wait(100);
