@@ -848,10 +848,15 @@ check('dates at the end of a title are read, from Thursday 26 November 2026', aw
   var now = new Date(2026, 10, 26, 15, 0);
   return ['Pay rent fri', 'Pay rent next fri', 'Dentist tomorrow', 'Gym today', 'Call Mum thursday', 'Birthday on 5 dec',
     'Birthday dec 5th', 'Taxes 31/1', 'Book holiday in 2 weeks', 'Plan next week', 'Friday', 'Read The Martian',
-    'Sunday roast', 'Pay 30 feb'].map(function(t) { var f = typedDate(t, now); return f ? f.title + ' | ' + f.due : '-'; });
+    'Sunday roast', 'Pay 30 feb',
+    // as said to Siri
+    'Birthday on the 5th of December', 'Party December the 24th', 'Taxes the 31st of January', 'Pay rent this Friday',
+    'Book holiday in two weeks', 'Call back in a day', 'Remember the 30th of February'].map(function(t) { var f = typedDate(t, now); return f ? f.title + ' | ' + f.due : '-'; });
 })()`), ['Pay rent | 2026-11-27', 'Pay rent | 2026-12-04', 'Dentist | 2026-11-27', 'Gym | 2026-11-26', 'Call Mum | 2026-12-03',
   'Birthday | 2026-12-05', 'Birthday | 2026-12-05', 'Taxes | 2027-01-31', 'Book holiday | 2026-12-10', 'Plan | 2026-11-30',
-  '-', '-', '-', '-']);
+  '-', '-', '-', '-',
+  'Birthday | 2026-12-05', 'Party | 2026-12-24', 'Taxes | 2027-01-31', 'Pay rent | 2026-11-27',
+  'Book holiday | 2026-12-10', 'Call back | 2026-11-27', '-']);
 await reset([{ id: 'd1', title: 'One', position: '1' }]);
 await js(`focusRow('One')`);
 await key('Enter');
