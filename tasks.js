@@ -1832,7 +1832,8 @@ function isoDay(date) {
 }
 
 // ---- Dates typed at the end of a title: "Pay rent fri", "Dentist tomorrow",
-// "Mum's birthday on 5 dec". Read when you leave the title, if the task has no date.
+// "Mum's birthday on 5 dec", and as said to Siri, "on the 5th of December", "in two
+// weeks". Read when you leave the title, if the task has no date.
 
 var WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 var MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -1845,17 +1846,21 @@ function typedDate(text, now) {
   function after(days) { return new Date(today.getFullYear(), today.getMonth(), today.getDate() + days); }
   var weekday = '(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|rsday|urday|sday)?';
   var month = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+  var NUMBERS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   var rules = [
     [/^(?:today|tod)$/, function() { return today; }],
     [/^(?:tomorrow|tmrw|tmr|tomorow)$/, function() { return after(1); }],
     [/^next week$/, function() { return after(((8 - today.getDay()) % 7) || 7); }], // Monday
-    [new RegExp('^(next )?' + weekday + '$'), function(m) {
+    [new RegExp('^(next |this )?' + weekday + '$'), function(m) {
       var want = WEEKDAYS.indexOf(m[2].slice(0, 3)), ahead = ((want - today.getDay() + 7) % 7) || 7;
-      return after(ahead + (m[1] ? 7 : 0));
+      return after(ahead + (m[1] === 'next ' ? 7 : 0));
     }],
-    [/^in (\d{1,3}) (day|days|week|weeks)$/, function(m) { return after(+m[1] * (m[2].charAt(0) === 'w' ? 7 : 1)); }],
-    [new RegExp('^(\\d{1,2})(?:st|nd|rd|th)? ' + month + '$'), function(m) { return dayOf(+m[1], m[2]); }],
-    [new RegExp('^' + month + ' (\\d{1,2})(?:st|nd|rd|th)?$'), function(m) { return dayOf(+m[2], m[1]); }],
+    [/^in (\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten) (day|days|week|weeks)$/, function(m) {
+      var n = /^\d/.test(m[1]) ? +m[1] : Math.max(1, NUMBERS.indexOf(m[1]));
+      return after(n * (m[2].charAt(0) === 'w' ? 7 : 1));
+    }],
+    [new RegExp('^(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ' + month + '$'), function(m) { return dayOf(+m[1], m[2]); }],
+    [new RegExp('^' + month + ' (?:the )?(\\d{1,2})(?:st|nd|rd|th)?$'), function(m) { return dayOf(+m[2], m[1]); }],
     [/^(\d{1,2})\/(\d{1,2})$/, function(m) { return dayOf(+m[1], MONTHS[+m[2] - 1]); }] // day/month, as in the UK
   ];
   // The next such day, this year or next; none if it isn't a real date
@@ -1867,7 +1872,7 @@ function typedDate(text, now) {
     return d < today ? new Date(today.getFullYear() + 1, m, day) : d;
   }
   var words = text.replace(/\s+$/, '').split(/\s+/);
-  for (var take = Math.min(3, words.length - 1); take >= 1; take--) { // the longest ending first
+  for (var take = Math.min(4, words.length - 1); take >= 1; take--) { // the longest ending first
     var end = words.slice(-take).join(' ').toLowerCase(), rest = words.slice(0, -take);
     for (var i = 0; i < rules.length; i++) {
       var m = end.match(rules[i][0]), date = m && rules[i][1](m);
