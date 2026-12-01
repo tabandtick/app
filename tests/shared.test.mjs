@@ -283,6 +283,7 @@ await eventually('then both have both changes', async () => [await seen(alex, 'S
   ['Bread, -Butter (salted), -Jam, -Seeded', 'Bread, -Butter (salted), -Jam, -Seeded'], 12000);
 
 // A deletion reaches the other person
+await eventually('Jam’s in Sam’s Google list now, and shown from there', () => sam.js(`${cardOf('Shopping')}.find('li.arriving').length`), 0, 10000);
 await sam.js(`var t = ${row('Shopping', 'Jam')}; t.focus(); t.select(); true`);
 await sam.key('Backspace'); await sam.key('Backspace');
 await sam.js(`finishRemovals(); true`);
@@ -364,6 +365,62 @@ await eventually('Sam ticks it: it goes from Alex’s open tasks at once, its ti
 await alex.js(`reload = reloadAsUsual; cloud.syncCopy = sync; held.splice(0).forEach(function(a) { sync.apply(null, a); }); true`);
 await eventually('then Alex’s Google list catches up, and the page stays as it was', async () => [(await inGoogle('alex', 'Food shop')).tasks, await seen(alex, 'Food shop')],
   [['x Brown bread (sliced)', 'x Butter (salted)', 'x Milk', 'x Seeded'], ''], 10000);
+
+// Changes as they're made, before even the server has them: both pages wait for their
+// syncs here, so only what Sam's page tells Alex's can show them
+const hold = `window.held = []; window.sync = window.sync || cloud.syncCopy; cloud.syncCopy = function(email, list, done) { held.push([email, list, done]); };`;
+const release = `cloud.syncCopy = sync; held.splice(0).forEach(function(a) { sync.apply(null, a); }); true`;
+await alex.js(`hideMessage(); ARRIVING_FOR = 120000; ${hold} reloads = 0; reload = function(card) { reloads++; return reloadAsUsual(card); }; true`);
+await sam.js(`hideMessage(); ${hold} newTask(${cardOf('Food shop')}); true`);
+await sam.type('Eggs');
+await sam.js(`document.activeElement.blur(); true`);
+await eventually('Sam adds Eggs: Alex sees it at once, faded, as it’s not in Alex’s Google list yet', async () => [await seen(alex, 'Food shop'), await alex.js(`${row('Food shop', 'Eggs')}.parent().hasClass('arriving')`)],
+  ['Eggs', true], 6000);
+check('...with Sam’s face, and it can’t be changed yet', await alex.js(`(function() { var t = ${row('Food shop', 'Eggs')}; return [t.siblings('.changer').length, t.prop('readOnly'), t.siblings('input[type=checkbox]').prop('disabled')]; })()`), [1, true, true]);
+await alex.js(`var t = ${row('Food shop', 'Eggs')}; t.focus(); t.setCursorPosition(0); true`);
+await alex.key('Backspace'); await alex.key('Enter'); await alex.type('x');
+check('...not even with the keyboard', [await seen(alex, 'Food shop'), await alex.js(`$('.todo').filter(function() { return !this.id && !this.arriving; }).length`)], ['Eggs', 0]);
+await alex.js(`document.activeElement.blur(); true`);
+await sam.js(`var t = ${row('Food shop', 'Eggs')}; t.focus(); t.setCursorPosition(4); true`);
+await sam.key('Enter');
+await sam.type('Flour');
+await sam.js(`document.activeElement.blur(); true`);
+await eventually('Sam adds Flour below it: below it for Alex too', () => seen(alex, 'Food shop'), 'Eggs, Flour', 6000);
+await sam.js(`${row('Food shop', 'Flour')}.siblings('.menu').find('[data-move=top]').click(); true`);
+await eventually('Sam moves Flour to the top: so does Alex’s', () => seen(alex, 'Food shop'), 'Flour, Eggs', 6000);
+await sam.js(`var t = ${row('Food shop', 'Eggs')}; t.focus(); t.setCursorPosition(4); true`);
+await sam.type(' (free range)');
+await sam.js(`document.activeElement.blur(); true`);
+await eventually('Sam renames Eggs: Alex sees the new name', () => seen(alex, 'Food shop'), 'Flour, Eggs (free range)', 6000);
+check('...all without Alex’s page loading the list', await alex.js(`reloads`), 0);
+
+// Eve, who isn't in it, can't hear its channel, or put things in it
+await eve.js(`(async function() {
+  window.eveHeard = []; window.eveJoined = 'not yet';
+  var db = supabase.createClient('${API}', '${KEY}', { auth: { storageKey: 'test-eve-2', persistSession: false } });
+  await db.auth.signInWithPassword({ email: 'eve@example.com', password: 'test-password-eve' });
+  await db.realtime.setAuth(); // signed in, as the app joins: so it's the rules that keep her out
+  window.evePrivate = db.channel('live:${listId}', { config: { private: true } })
+    .on('broadcast', { event: 'task' }, function(m) { eveHeard.push(m); }).subscribe(function(s) { eveJoined = s; });
+  window.evePublic = cloud.db().channel('live:${listId}').on('broadcast', { event: 'task' }, function(m) { eveHeard.push(m); }).subscribe();
+  return true;
+})()`);
+await eventually('Eve, signed in but not in the list, isn’t let in to its channel', () => eve.js(`eveJoined`), 'CHANNEL_ERROR', 8000);
+const spam = `{ type: 'broadcast', event: 'task', payload: { op: 'add', ref: { key: 'spam' }, parent: null, previous: null, change: { title: 'Spam' }, by: '${ids.sam}' } }`;
+await eve.js(`evePublic.send(${spam}); evePrivate.send(${spam}); true`);
+await sam.js(`var t = ${row('Food shop', 'Flour')}; t.focus(); t.setCursorPosition(5); true`);
+await sam.type(' (plain)');
+await sam.js(`document.activeElement.blur(); true`);
+await eventually('Alex hears Sam’s next change', () => seen(alex, 'Food shop'), 'Flour (plain), Eggs (free range)', 6000);
+check('...but Eve heard nothing, and couldn’t add anything', [await eve.js(`eveHeard.length`), await seen(alex, 'Food shop')],
+  [0, 'Flour (plain), Eggs (free range)']);
+await eve.js(`evePrivate.unsubscribe(); evePublic.unsubscribe(); true`);
+
+// Then the syncs: the server, and Alex's Google list, have them, and they're shown from there
+await sam.js(release);
+await alex.js(`reload = reloadAsUsual; ${release}`);
+await eventually('then they’re in Alex’s Google list, and shown from there, once', async () => [(await inGoogle('alex', 'Food shop')).tasks.slice(0, 2), await seen(alex, 'Food shop'), await alex.js(`${cardOf('Food shop')}.find('li.arriving').length`)],
+  [['Flour (plain)', 'Eggs (free range)'], 'Flour (plain), Eggs (free range)', 0], 12000);
 
 // Sam leaves; Alex deletes
 await sam.js(`shared.remove(${cardOf('Food shop')}[0].list); true`);

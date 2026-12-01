@@ -176,6 +176,11 @@ others. It runs when someone changes a shared list in Tab & Tick, when the datab
 sees a change (a trigger, through `pg_net`), and every minute (`pg_cron`), for changes
 made in Google's own apps, which Google doesn't announce.
 
+While a shared list is open, its people's pages also tell each other of each change as
+it's made, on the list's private Realtime channel (`live:` and the list's id), so it
+shows at once, ahead of the sync. Only the list's people may use it
+(`…_live_channels.sql`).
+
     supabase db push --remote                 # the tables, in supabase/migrations
     supabase functions deploy google-copies   # each function in supabase/functions
 

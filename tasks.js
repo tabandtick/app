@@ -149,7 +149,10 @@ function send(method, path, body, done, failed, again, tries) {
   }).then(function(answer) {
     if (started !== session) return;
     if (answer.ok) {
-      if (method !== 'GET') pokeShared(path);
+      if (method !== 'GET') {
+        shared.told(method, path, answer.result);
+        pokeShared(path);
+      }
       if (method === 'GET' && answer.result && answer.result.items && /^lists\//.test(path)) { // who changed what, in a shared list
         return shared.annotate(path, answer.result.items, function() { if (started === session && done) done(answer.result); });
       }
@@ -939,6 +942,10 @@ function rows(card, tasks) {
 
 function showTasks(card, tasks) {
   var open = card.find('.claire'), active = document.activeElement;
+  var arriving = open.children('.arriving').each(function() { // added by someone else: see heardNew
+    var above = $(this).prev().children('.todo')[0];
+    $(this).children('.todo')[0].after = above ? taskKey(above) : null;
+  }).detach();
   var ticked = open.children().filter(function() { return $(this).children('.todo').hasClass('checked'); }).detach();
   var unmade = open.children().filter(function() { return !$(this).children('.todo').attr('id'); }).detach(); // added while loading
   var focused = unmade.find('.todo').filter(function() { return this === active; });
@@ -950,6 +957,12 @@ function showTasks(card, tasks) {
   ticked.each(function() {
     var todo = $(this).children('.todo');
     if (!document.getElementById(todo.attr('id')) && openParent(todo).length) placeSubtask(todo);
+  });
+  arriving.each(function() { // back where they were, unless they're here for real now
+    var row = $(this), el = row.children('.todo')[0], above = el.after ? byKey(el.after).parent() : $();
+    if (arrived(card, el) || Date.now() - el.arrivedAt > ARRIVING_FOR) return;
+    if (above.length && above.closest('.claire')[0] === open[0]) (row.hasClass('subtask') || above.hasClass('subtask') ? above : family(above).last()).after(row);
+    else open.prepend(row);
   });
   card.find('.done').show();
   refreshRows();
@@ -1032,7 +1045,7 @@ function reload(card) {
 
 function busy() {
   return removals.length > 0 || moves.length > 0 || ticking > 0 || $('li.leaving').length > 0 || $('.claire .todo').filter(function() {
-    return !this.id || this.saving || isUnsaved($(this));
+    return (!this.id && !this.arriving) || this.saving || isUnsaved($(this));
   }).length > 0;
 }
 
@@ -1650,12 +1663,14 @@ function sayHeard() {
 }
 
 // Someone else's change to a task in a shared list, shown at once: your own Google list
-// takes a few seconds more to catch up, and is then shown again (see heard() in
-// shared.js). change: { title, notes, due, status, completed, deleted, by, at }. A task
+// takes a few seconds more to catch up, and is then shown again (see heard() and
+// heardLive() in shared.js). ref: your id for it in Google, or { id } or { arriving }
+// (see rowFor). change: { title, notes, due, status, completed, deleted, by, at }. A task
 // you're in the middle of is left for then. So are unticks: a ticked task isn't on show.
-function heardTask(listId, id, change) {
-  var card = cardFor(listId), todo = card.find('.todo').filter(function() { return this.id === id; });
-  if (!todo.length || !card[0].loaded || isRemoved(id)) return;
+function heardTask(listId, ref, change) {
+  if (typeof ref === 'string') ref = { id: ref };
+  var card = cardFor(listId), todo = rowFor(card, ref).children('.todo');
+  if (!todo.length || !card[0].loaded || (ref.id && isRemoved(ref.id))) return;
   var el = todo[0], row = todo.parent();
   if (el.saving || el.deleted || isUnsaved(todo) || row.hasClass('leaving') || $.contains(row[0], document.activeElement)) return;
   if (el.changedBy === shared.me() && Date.parse(el.changedAt) > Date.parse(change.at)) return; // yours is newer: it'll win
@@ -1685,6 +1700,90 @@ function heardTask(listId, id, change) {
   renderMeta(row);
   showChanger(row);
   refreshRows();
+}
+
+// A row of a card: { id } of a task in your Google list, or { arriving } for one someone
+// else has just added (see heardNew).
+function rowFor(card, ref) {
+  if (!ref || !card.length) return $();
+  return card.find('.todo').filter(function() { return ref.id ? this.id === ref.id : this.arriving === ref.arriving; }).first().parent();
+}
+
+// A task someone else has just added to a shared list: shown at once, faded, until it's
+// in your Google list too and shown from there, a second or two later (see heardMade).
+// Until then it can't be changed here: there's nothing in Google to change yet. If it
+// never comes, it goes after half a minute, and the next load shows what there is.
+var ARRIVING_FOR = 30000;
+function heardNew(listId, key, change, parent, previous, by) {
+  var card = cardFor(listId);
+  if (!card.length || !card[0].loaded || rowFor(card, { arriving: key }).length) return;
+  var parentRow = rowFor(card, parent), previousRow = rowFor(card, previous);
+  if ((parent && !parentRow.length) || (previous && !previousRow.length)) return;
+  if (parentRow.length && (!parentRow.closest('.claire').length || parentRow.children('.todo').hasClass('checked'))) return;
+  var row = taskRow({ title: String(change.title || ''), notes: String(change.notes || ''), due: String(change.due || ''), status: 'needsAction',
+    parent: parentRow.length ? taskKey(parentRow.children('.todo')[0]) : undefined, changedBy: by, updated: new Date().toISOString() }, card);
+  var todo = row.children('.todo'), el = todo[0];
+  el.arriving = key;
+  el.arrivedAt = Date.now();
+  todo.prop('readOnly', true).attr({ tabindex: '-1', 'aria-disabled': 'true' });
+  row.addClass('arriving').children('input[type=checkbox], .more').prop('disabled', true);
+  putRows(card, row, parentRow, previousRow);
+  refreshRows();
+  setTimeout(function() {
+    if (!el.arriving || !$.contains(document, el)) return;
+    row.remove();
+    refreshRows();
+  }, ARRIVING_FOR);
+}
+
+// The server has it now, as taskId: once your Google list has it too, it's shown from there.
+function heardMade(listId, ref, taskId) {
+  var card = cardFor(listId), row = rowFor(card, ref), el = row.children('.todo')[0];
+  if (!el || !el.arriving) return;
+  el.hub = taskId;
+  if (!arrived(card, el)) return;
+  row.remove();
+  refreshRows();
+}
+
+// The server has someone's new task: if it's one shown as on its way with no word yet of
+// its id there (see heardMade), it's taken to be that one.
+function heardAdded(listId, by, taskId, title) {
+  var el = cardFor(listId).find('.todo').filter(function() {
+    return this.arriving && !this.hub && this.arriving.indexOf(by + ':') === 0 && this.value === title;
+  })[0];
+  if (el) heardMade(listId, { arriving: el.arriving }, taskId);
+}
+
+// Whether a task someone else added is in your Google list now, and shown from there
+function arrived(card, el) {
+  var id = el.hub && shared.googleIdOf(card[0].list, el.hub);
+  return !!id && card.find('.todo').is(function() { return this.id === id; });
+}
+
+// Someone else moved a task: moved here at once, the sync moving it in your Google list
+// after. One you're in the middle of, or one you're moving, waits for that.
+function heardMove(listId, ref, parent, previous) {
+  var card = cardFor(listId), row = rowFor(card, ref), todo = row.children('.todo'), el = todo[0];
+  if (!el || !card[0].loaded || !row.closest('.claire').length || todo.hasClass('checked') || moves.length) return;
+  if (el.saving || isUnsaved(todo) || row.hasClass('leaving') || $.contains(row[0], document.activeElement)) return;
+  var parentRow = rowFor(card, parent), previousRow = rowFor(card, previous), rows = row.add(subtaskRows(todo));
+  if ((parent && !parentRow.length) || (previous && !previousRow.length)) return;
+  if (rows.filter(parentRow).length || rows.filter(previousRow).length) return;
+  if (parentRow.length && rows.length > 1) return; // a task with subtasks can't be one
+  putRows(card, rows, parentRow, previousRow);
+  el.parentTask = el.googleParent = parentRow.length ? taskKey(parentRow.children('.todo')[0]) : undefined;
+  row.toggleClass('subtask', !!parentRow.length);
+  renderMeta(row);
+  refreshRows();
+}
+
+// Rows (a task, and its subtasks) after the task above, and that one's subtasks; or
+// first under their parent; or first of all.
+function putRows(card, rows, parentRow, previousRow) {
+  if (previousRow.length) (previousRow.hasClass('subtask') ? previousRow : family(previousRow).not(rows).last()).after(rows);
+  else if (parentRow.length) parentRow.after(rows);
+  else card.find('.claire').prepend(rows);
 }
 
 function autosize(todo) {
