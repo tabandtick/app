@@ -34,7 +34,7 @@
       <p><strong>Shared lists.</strong> Google Tasks can&rsquo;t share a list with another account, so each person in a shared list has it as a list in their own Google Tasks, and Tab &amp; Tick&rsquo;s server keeps them matched (see below). The people you add, by their Google account&rsquo;s email, can see and change it, and see each other&rsquo;s names, email addresses and pictures. Nothing is emailed to them by us: you send them the link.</p>
 
       <h2>Where it goes</h2>
-      <p>Your Google Tasks and profile go directly between your browser and Google, and your picture is loaded from Google. Shared lists also go between our server and Google, to keep everyone&rsquo;s copy matched, and between your browser and our server. None of it is sold, used for advertising, or used to train AI, and no one reads it.</p>
+      <p>Your Google Tasks and profile go directly between your browser and Google, and your picture is loaded from Google. Shared lists also go between our server and Google, to keep everyone&rsquo;s copy matched, and between your browser and our server; while a shared list is open, each change is also passed at once, through our server, to the others in it who have it open. None of it is sold, used for advertising, or used to train AI. No one at Tab &amp; Tick reads it, unless you ask us to, to help with a problem you&rsquo;ve written to us about, or the law requires it.</p>
 
       <h2>What our server keeps</h2>
       <p><strong>To keep you logged in.</strong> On the website, Google&rsquo;s sign-in lasts an hour. So that you stay logged in, Tab &amp; Tick&rsquo;s server keeps, for each Google account you log in with:</p>
@@ -54,8 +54,26 @@
       </ul>
       <p>Your tasks aren&rsquo;t saved in your browser. There are no analytics, adverts or tracking cookies of ours.</p>
 
-      <h2>Other services</h2>
-      <p>The website is hosted by GitHub Pages and uses Google&rsquo;s sign-in, so they may record visits as their own policies describe: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> and <a href="https://policies.google.com/privacy">Google</a>. Our server is run by <a href="https://supabase.com/privacy">Supabase</a>, which processes the information above only on our instructions.</p>
+      <h2>Who we share it with</h2>
+      <p>We don&rsquo;t sell, rent or trade your Google user data (your tasks, lists and profile), and we don&rsquo;t share, transfer or disclose it to anyone, except:</p>
+      <ul class="plain">
+        <li><strong>The people in your shared lists.</strong> When you make or join a shared list, its people see that list and its tasks, and your name, email address and picture. You choose who they are. Nothing from your other lists is shown to them.</li>
+        <li><strong>Supabase</strong>, which runs our server and database in London. It keeps the information described above, and passes on each change to a shared list, on our behalf and only on our instructions, as our data processor (<a href="https://supabase.com/privacy">Supabase&rsquo;s privacy policy</a>).</li>
+        <li><strong>Google</strong> itself, as your tasks are kept in Google Tasks: the changes you make are sent there.</li>
+        <li><strong>If the law requires it,</strong> such as a court order. We would disclose only what it requires.</li>
+      </ul>
+      <p>The website is hosted by GitHub Pages and uses Google&rsquo;s sign-in, so they may record visits as their own policies describe: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> and <a href="https://policies.google.com/privacy">Google</a>. Your tasks don&rsquo;t pass through GitHub.</p>
+
+      <h2>How we protect it</h2>
+      <ul class="plain">
+        <li><strong>Encrypted on the way.</strong> Everything between your browser, our server and Google goes over encrypted connections (HTTPS).</li>
+        <li><strong>Sign-in tokens encrypted.</strong> Google&rsquo;s sign-in token is encrypted (AES-GCM) before it&rsquo;s stored, with a key kept apart from the database, so the database alone can&rsquo;t be used to reach your Google Tasks. It never leaves our server: your browser is only given the hour-long key.</li>
+        <li><strong>Encrypted on disk.</strong> Supabase encrypts the database where it&rsquo;s stored (AES-256).</li>
+        <li><strong>Only for you.</strong> The database&rsquo;s rules let each signed-in person reach only their own account and the shared lists they&rsquo;re in. No browser can read the sign-in tokens at all, and a shared list&rsquo;s changes are only passed on to the people in it.</li>
+        <li><strong>Only what&rsquo;s needed.</strong> The server keeps only tokens limited to Tab &amp; Tick&rsquo;s own permissions, opens only your shared lists in Google Tasks, and deletes what it no longer needs: tokens unused for six months, and deleted tasks after 30 days.</li>
+        <li><strong>Few hands.</strong> Only STARTBOOK LTD can run the server or change its rules.</li>
+        <li><strong>If something went wrong</strong> and your data were exposed, we would tell you, and the Information Commissioner&rsquo;s Office, as UK law requires.</li>
+      </ul>
 
       <h2>Stopping access</h2>
       <p>Logging out of an account deletes its sign-in token from our server, unless you&rsquo;re in a shared list (see above). You can also remove Tab &amp; Tick&rsquo;s access at any time in your <a href="https://myaccount.google.com/connections">Google Account</a>, which stops the server reaching your Google Tasks at once. Your tasks stay in Google Tasks. Shared lists stay on our server until whoever made them deletes them.</p>
@@ -66,7 +84,7 @@
 
       <h2>Questions</h2>
       <p>Write to <a href="mailto:support@tabandtick.com">support@tabandtick.com</a>, or by post to STARTBOOK LTD, 124 City Road, London EC1V 2NX. If this policy changes, the new version will be posted here.</p>
-      <p>Last updated 29 November 2026.</p>
+      <p>Last updated 1 December 2026.</p>
     </main>
 
     <footer>
