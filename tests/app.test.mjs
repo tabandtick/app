@@ -871,10 +871,10 @@ await js(`focusRow('Dentist tomorrow')`); await key('Enter');
 await wait(100);
 check('...and it isn’t read again until the title changes', await dated(), ['Dentist tomorrow', '']);
 
-// ---- Shared to Tab & Tick from another app on the phone (addShared; see mobile/)
+// ---- Shared to Tab & Tick from another app on the phone (addFromShare; see mobile/)
 await reset([{ id: 's1', title: 'Older', position: '1' }]);
-await js(`window.log = []; addShared({ text: 'Look at this https://example.com/a', url: 'https://example.com/a', title: 'Example page' });
-  addShared({ text: 'Milk\\nand bread', url: '', title: '' }); true`);
+await js(`window.log = []; addFromShare({ text: 'Look at this https://example.com/a', url: 'https://example.com/a', title: 'Example page' });
+  addFromShare({ text: 'Milk\\nand bread', url: '', title: '' }); true`);
 await wait(800);
 check('something shared from another app is a new task at the top, saved at once, its link in its notes', await js(`[
   $('.claire .todo').filter(function() { return this.value; }).map(function() { return this.value + ' / ' + $(this).parent().find('.notes').val().replace(/\\n/g, ' | '); }).get(),

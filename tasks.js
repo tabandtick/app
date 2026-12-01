@@ -2611,7 +2611,7 @@ $(window).on('pagehide', flush);
 // { text, url, title }. A new task at the top of the list on screen, named by the
 // page's title or the text's first line, with the rest of the text and the link in its
 // notes, saved at once.
-function addShared(shared) {
+function addFromShare(shared) {
   var url = String(shared.url || ''), text = String(shared.text || ''), title = String(shared.title || '');
   if (url) text = text.split(url).join(' ');
   var lines = $.grep($.map(text.split(/\r?\n/), $.trim), function(line) { return !!line; });
