@@ -128,6 +128,29 @@ select pg_temp.check((select count(*) from public.google_copies) = 0, 'Eve sees 
 select pg_temp.check((select count(*) from public.google_copy_tasks) = 0, 'Eve sees no copy tasks');
 reset role;
 
+-- ---- Live channels (see …_live_channels.sql): only a list's people hear or speak on its
+-- channel. (tests/shared.test.mjs tries it through Realtime itself.)
+select pg_temp.check((select count(*) from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+  and coalesce(qual, with_check) like '%live_member(realtime.topic())%') = 2, 'Realtime asks live_member who may hear and speak');
+select pg_temp.be('alex');
+select pg_temp.check(public.live_member('live:' || (select id from g)), 'Alex may use Groceries'' channel');
+reset role;
+select pg_temp.be('sam');
+select pg_temp.check(public.live_member('live:' || (select id from g)), 'so may Sam, who joined it');
+select pg_temp.check(not public.live_member('list:' || (select id from g)), 'but only its live channel');
+select pg_temp.check(not public.live_member('live:' || (select id from g) || 'x'), 'not one named a little differently');
+select pg_temp.check(not public.live_member('live:not-a-list'), 'nor one that isn''t a list');
+select pg_temp.check(not public.live_member(null), 'nor none');
+reset role;
+select pg_temp.be('eve');
+select pg_temp.check(not public.live_member('live:' || (select id from g)), 'Eve may not');
+reset role;
+select 'live:' || id as groceries from g \gset
+grant execute on function pg_temp.refused(text, text) to anon;
+select set_config('role', 'anon', true);
+select pg_temp.refused('select public.live_member(' || quote_literal(:'groceries') || ')', 'nor may anyone not signed in');
+reset role;
+
 -- The sync applies a change from Sam's Google list: recorded as Sam's, and the other
 -- copies (only) are behind. The server has no user.
 select set_config('request.jwt.claims', '', true);

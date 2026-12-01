@@ -33,6 +33,8 @@ var shared = (function() {
     withGoogle: withGoogle,
     adopt: adopt,
     poke: poke,
+    told: told,
+    googleIdOf: googleIdOf,
     annotate: annotate,
     copyOf: copyOf,
     addBack: addBack,
@@ -75,7 +77,7 @@ var shared = (function() {
   }
 
   function reset() {
-    $.each(known, function(id, f) { if (f.channel && db) db.removeChannel(f.channel); });
+    $.each(known, function(id, f) { unlisten(f); });
     known = {};
     me = null;
     db = null;
@@ -244,6 +246,7 @@ var shared = (function() {
       p.running = false;
       if (began !== session) return;
       if (answer) synced(hub, answer);
+      if (answer) madeKnown(hub);
       $.each(thens, function(i, f) { f(answer); });
       if (p.again || p.thens.length) syncNow(hub);
     });
@@ -295,6 +298,7 @@ var shared = (function() {
           byGoogle[r.google_id] = r.task_id;
           f.googleIds[r.task_id] = r.google_id;
         });
+        f.hubIds = byGoogle; // for telling the others of yours: see told()
         $.each(items, function(i, item) {
           var t = f.tasks[byGoogle[item.id]];
           if (t && t.changedBy) item.changedBy = t.changedBy;
@@ -455,6 +459,21 @@ var shared = (function() {
       .subscribe(function(status) {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') f.live = false;
       });
+    // ...and as they're made, ahead of the sync: see told() and heardLive(). It's a
+    // private channel, so it's joined with your sign-in, which Realtime is given first:
+    // otherwise it joins with just the app's key, and isn't let in.
+    var c = db, began = session;
+    c.realtime.setAuth().then(function() {
+      if (c !== db || began !== session || !f.channel || f.wire) return; // gone since
+      f.wire = c.channel('live:' + f.id, { config: { private: true, broadcast: { self: false } } })
+        .on('broadcast', { event: 'task' }, function(message) { heardLive(f, message.payload || {}); })
+        .subscribe();
+    }, function() {});
+  }
+
+  function unlisten(f) {
+    if (db) $.each([f.channel, f.wire], function(i, c) { if (c) db.removeChannel(c); });
+    f.channel = f.wire = null;
   }
 
   function heard(f, row) {
@@ -485,6 +504,7 @@ var shared = (function() {
       // once the server has brought your Google list up to date. New tasks, and moves,
       // wait for that: they're not in your Google list yet.
       var googleId = f.googleIds && f.googleIds[row.id];
+      if (!was && !row.deleted_at && window.heardAdded) heardAdded(shown, row.updated_by, row.id, row.title || '');
       if (googleId && window.heardTask) {
         heardTask(shown, googleId, { title: row.title || '', notes: row.notes || '', due: row.due || '', status: row.status,
           completed: row.completed, deleted: !!row.deleted_at, by: row.updated_by, at: row.updated });
@@ -494,6 +514,109 @@ var shared = (function() {
     }
     f.stale = true;
     show(f);
+  }
+
+  // ---- Changes as they're made, ahead of the sync
+
+  // A change you made to your Google list for a shared list, Google having said yes: the
+  // others' open pages are told at once (see heardLive), as the sync takes a few seconds
+  // to reach their Google lists. A task is named by its id on the server or, until the
+  // sync has given a new one an id there, by its id in your Google list (key). Moves to
+  // or from another list, and changes to tasks the server doesn't know yet, wait for the
+  // sync.
+  function told(method, path, result) {
+    var m = path.match(/^lists\/([^/?]+)\/tasks(?:\/([^/?]+))?(\/move)?(?:\?(.*))?$/);
+    var hub = m && linked[decodeURIComponent(m[1])], f = hub && known[hub];
+    if (!f || !f.wire || !f.hubIds || !me) return;
+    var query = {}, task = m[2] && decodeURIComponent(m[2]);
+    $.each((m[4] || '').split('&'), function(i, pair) {
+      var kv = pair.split('=');
+      if (kv[0]) query[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || '');
+    });
+    if (query.destinationTasklist) return;
+    var ref = task ? refOf(f, task) : null, parent = refOf(f, query.parent), previous = refOf(f, query.previous);
+    if (method === 'POST' && !task) {
+      if (!result || !result.id || parent === undefined || previous === undefined) return;
+      (f.made || (f.made = {}))[result.id] = Date.now();
+      return say(f, { op: 'add', ref: { key: result.id }, parent: parent, previous: previous, change: fieldsOf(result) });
+    }
+    if (!ref) return;
+    if (method === 'POST' && m[3]) {
+      if (parent === undefined || previous === undefined) return;
+      return say(f, { op: 'move', ref: ref, parent: parent, previous: previous });
+    }
+    if (method === 'DELETE') return say(f, { op: 'change', ref: ref, change: { deleted: true } });
+    if ((method === 'PATCH' || method === 'PUT') && result) say(f, { op: 'change', ref: ref, change: fieldsOf(result) });
+  }
+
+  // A task of yours as the others know it: null for none, undefined if they can't yet
+  function refOf(f, googleId) {
+    if (!googleId) return null;
+    if (f.hubIds[googleId]) return { id: f.hubIds[googleId] };
+    if (f.made && f.made[googleId]) return { key: googleId };
+    return undefined;
+  }
+
+  function fieldsOf(task) {
+    return { title: task.title || '', notes: task.notes || '', due: task.due || '', status: task.status, completed: task.completed || null };
+  }
+
+  function say(f, message) {
+    message.by = me;
+    try {
+      f.wire.send({ type: 'broadcast', event: 'task', payload: message }).then(null, function() {});
+    } catch (e) { /* the sync brings it anyway */ }
+  }
+
+  // New tasks of yours the sync has now given an id on the server: the others are told,
+  // so that what they show for them meanwhile gives way to the real thing.
+  function madeKnown(hub) {
+    var f = known[hub], keys = f && f.made ? Object.keys(f.made) : [];
+    if (!keys.length || !client() || !f.hubIds) return;
+    answer(db.from('google_copy_tasks').select('task_id,google_id').eq('list_id', hub).eq('user_id', me).in('google_id', keys), function(rows) {
+      $.each(rows || [], function(i, r) {
+        if (!f.made[r.google_id]) return;
+        delete f.made[r.google_id];
+        f.hubIds[r.google_id] = r.task_id;
+        f.googleIds[r.task_id] = r.google_id;
+        say(f, { op: 'made', ref: { key: r.google_id }, id: r.task_id });
+      });
+      $.each(f.made, function(key, when) { if (Date.now() - when > 60000) delete f.made[key]; });
+    });
+  }
+
+  // Someone else's change, told by their page a moment ago (see told): shown at once in
+  // your Google list as shown (see heardTask and the rest in tasks.js), and again once
+  // the sync has brought it to your Google list. Shown from the server instead, a list
+  // has their changes as they reach the server, which is as soon.
+  function heardLive(f, message) {
+    var shown = visibleId(f.id), by = message.by;
+    if (isCloud(shown) || !f.googleIds || !by || by === me || !window.heardTask) return;
+    var ref = rowRef(f, by, message.ref), change = message.change || {};
+    var parent = message.parent ? rowRef(f, by, message.parent) : null, previous = message.previous ? rowRef(f, by, message.previous) : null;
+    if (!ref || parent === undefined || previous === undefined) return; // not here yet: the sync brings it
+    if (message.op === 'add' && ref.arriving) heardNew(shown, ref.arriving, change, parent, previous, by);
+    else if (message.op === 'move') heardMove(shown, ref, parent, previous);
+    else if (message.op === 'made' && ref.arriving && typeof message.id === 'string') heardMade(shown, ref, message.id);
+    else if (message.op === 'change') {
+      heardTask(shown, ref, { title: String(change.title || ''), notes: String(change.notes || ''), due: String(change.due || ''),
+        status: change.status, completed: change.completed, deleted: !!change.deleted, by: by, at: new Date().toISOString() });
+    }
+  }
+
+  // Their name for a task, as found here: { id } of yours in Google, or { arriving } for
+  // one of theirs still on its way. undefined if it isn't here.
+  function rowRef(f, by, ref) {
+    if (!ref) return undefined;
+    if (typeof ref.id === 'string') return f.googleIds[ref.id] ? { id: f.googleIds[ref.id] } : undefined;
+    if (typeof ref.key === 'string') return { arriving: by + ':' + ref.key };
+    return undefined;
+  }
+
+  // Your id in Google for a task of a shared list, by its id on the server
+  function googleIdOf(listId, taskId) {
+    var hub = hubOf(listId), f = hub && known[hub];
+    return (f && f.googleIds && f.googleIds[taskId]) || null;
   }
 
   function reloadSoon(card) {
@@ -536,8 +659,7 @@ var shared = (function() {
   function lost(f) {
     if (f.gone) return;
     f.gone = true;
-    if (f.channel && db) db.removeChannel(f.channel);
-    f.channel = null;
+    unlisten(f);
     var shown = visibleId(f.id);
     lists = $.grep(lists, function(list) { return list.id !== f.list.id && list.id !== shown; });
     showLists();
@@ -781,8 +903,7 @@ var shared = (function() {
     }, function() {
       function gone() {
         f.gone = true;
-        if (f.channel && db) db.removeChannel(f.channel);
-        f.channel = null;
+        unlisten(f);
         lists = $.grep(lists, function(other) { return other.id !== listId; });
         delete copies[hub];
         relink();

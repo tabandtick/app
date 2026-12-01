@@ -134,11 +134,13 @@ function splitRow(todo) {
 function keydown(event) {
 	if (event.originalEvent && event.originalEvent.isComposing) return;
 	var todo = $(event.currentTarget), el = todo[0], row = todo.parent();
+	if (el.arriving) return event.preventDefault(); // someone else's, not in your Google list yet: see heardNew
 	var position = el.selectionStart, length = todo.val().length;
 	var caret = el.selectionEnd === position; // nothing selected
 	var modified = event.shiftKey || event.metaKey || event.altKey || event.ctrlKey;
 	var completed = row.parent().is('.done-list');
-	var previous = row.prevAll('li:not(.no-match)').first().children('.todo'), next = row.nextAll('li:not(.no-match)').first().children('.todo');
+	// Not rows on their way from someone else: they can't be changed, or joined, yet
+	var previous = row.prevAll('li:not(.no-match, .arriving)').first().children('.todo'), next = row.nextAll('li:not(.no-match, .arriving)').first().children('.todo');
 	var searching = $('body').hasClass('searching');
 	var wrapped = el.clientHeight > 1.5 * parseFloat($(el).css('line-height'));
 
@@ -212,7 +214,7 @@ function keydown(event) {
 			else if (!length && (next.length || el.id)) {
 				event.preventDefault();
 				// If its subtasks go too, the next row is the one after them
-				next = row.nextAll('li').not(subtaskRows(todo)).first().children('.todo');
+				next = row.nextAll('li:not(.arriving)').not(subtaskRows(todo)).first().children('.todo');
 				removeBlank(todo, next, 0);
 			}
 		break;

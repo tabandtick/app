@@ -1076,6 +1076,13 @@ li.leaving .todo.checked {
   text-decoration: none;
 }
 
+/* Just added by someone else, on its way to your Google list: shown, but not yet yours
+   to change (see heardNew) */
+li.arriving {
+  opacity: .6;
+  pointer-events: none;
+}
+
 /* The tasks below slide up over it (see closeThenMove) */
 .covered {
   position: relative;
