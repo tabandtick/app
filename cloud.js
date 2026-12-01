@@ -4,7 +4,7 @@
 // you share are Google Tasks lists in each member's account, which the server keeps
 // matched: see shared.js, and supabase/ for its functions and tables.
 //
-//   signIn(code, done)    after Google's window: done(answer, email) or done(null, reason);
+//   signIn(code, done, from)  after Google's window: done(answer, email) or done(null, reason);
 //                         answer.kept says whether the server has the account's permission
 //   token(email, done)    a fresh Google token: done(answer) or done(null, reason)
 //   has(email)            whether that account has a Tab & Tick session here
@@ -60,8 +60,9 @@ var cloud = (function() {
   }
 
   return {
-    signIn: function(code, done) {
-      call('google-sign-in', { code: code }, null, function(status, answer) {
+    signIn: function(code, done, from) { // from: { redirect, verifier }, in the app (see auth.js)
+      var body = from ? { code: code, redirect_uri: from.redirect, code_verifier: from.verifier } : { code: code };
+      call('google-sign-in', body, null, function(status, answer) {
         if (status !== 200 || !answer.access_token) return done(null, answer.reason || answer.error || (status ? 'error ' + status : 'no connection'));
         var email = emailOf(answer.id_token), c = email && client(email);
         if (!c) return done(answer, email);

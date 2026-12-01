@@ -3,20 +3,23 @@
 // hour-long access token and the ID token, with which the browser signs in to Supabase.
 // The extension does the same to let the server keep shared lists in its Google Tasks,
 // with its own redirect address.
-// POST { code, redirect_uri? }  →  { access_token, expires_in, scope, id_token, kept }
+// POST { code, redirect_uri?, code_verifier? }  →  { access_token, expires_in, scope, id_token, kept }
 import { admin, cors, extraScopes, google, REDIRECTS, reply, seal, whoIs } from '../_shared/common.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(req) });
   if (req.method !== 'POST') return reply(req, 405, { error: 'method' });
   try {
-    const { code, redirect_uri } = await req.json();
+    const { code, redirect_uri, code_verifier } = await req.json();
     if (typeof code !== 'string' || !code) return reply(req, 400, { error: 'no_code' });
     // 'postmessage' is what Google's popup uses in place of a redirect address
     const redirect = redirect_uri === undefined ? 'postmessage' : redirect_uri;
     if (!REDIRECTS.has(redirect)) return reply(req, 400, { error: 'redirect' });
 
-    const answer = await google({ code, grant_type: 'authorization_code', redirect_uri: redirect });
+    // The app's sign-in comes back through the phone's browser, so it uses PKCE: the
+    // code is no use without the secret only the page that asked for it knows
+    const pkce: Record<string, string> = typeof code_verifier === 'string' && /^[A-Za-z0-9._~-]{43,128}$/.test(code_verifier) ? { code_verifier } : {};
+    const answer = await google({ code, grant_type: 'authorization_code', redirect_uri: redirect, ...pkce });
     if (!answer.access_token || !answer.id_token) {
       return reply(req, 400, { error: answer.error || 'no_token', reason: answer.error_description || '' });
     }

@@ -195,6 +195,32 @@ function extensionAuth() {
   };
 }
 
+// ---- In Tab & Tick's iPhone and Android app (mobile/), which shows this page and, before
+// it loads, sets window.tabandtickApp = { platform, version, post(message) }. The page
+// asks the app, by message, for what only an app can do; the app answers by calling
+// tabandtickApp.answer(id, value).
+var inApp = (function() {
+  var app = window.tabandtickApp;
+  if (!app || typeof app.post !== 'function') return null;
+  var asked = {}, last = 0;
+  app.answer = function(id, value) {
+    var done = asked[id];
+    delete asked[id];
+    if (done) done(value);
+  };
+  document.documentElement.classList.add('in-app');
+  return {
+    platform: app.platform,
+    // Opens a page in the phone's browser, made for signing in, until it goes to
+    // tabandtick://...: done(that address), or done(null) if it was closed
+    signIn: function(url, done) {
+      var id = String(++last);
+      asked[id] = done;
+      app.post({ type: 'signIn', id: id, url: url });
+    }
+  };
+})();
+
 // Google gives a website a token that lasts an hour. Logging in gets a one-time code
 // instead, which Tab & Tick Cloud (cloud.js) swaps for the token and keeps a refresh
 // token, so a fresh one comes quietly from there before each hour is up. Without the
@@ -276,6 +302,7 @@ function webAuth() {
   // that permission away (unless you're in a shared list), and Google gives it again
   // only when asked, so without asking you'd be logged out an hour later.
   function login(done, choose, blocked, ask) {
+    if (inApp) return appLogin(done, choose, ask);
     if (blocked || waiting.failed) return done(false, 'Google\u2019s sign-in script was blocked');
     if (!ready && window.google && google.accounts) ready = true;
     if (!ready) return waiting.push(function(blocked) { login(done, choose, blocked, ask); });
@@ -301,6 +328,42 @@ function webAuth() {
       },
       error_callback: function(error) { done(false, error && error.type); }
     }).requestCode();
+  }
+
+  // In the app, Google won't sign in inside its view of this page, so the app opens
+  // Google's page in the phone's browser. That comes back to tabandtick.com/signed-in/,
+  // which hands the one-time code on to the app, and so here. As anything else on the
+  // phone could see the code on its way, it's useless without a secret only this page
+  // knows (PKCE), which the server sends Google with it.
+  var APP_RETURN = 'https://tabandtick.com/signed-in/';
+
+  function randomText(bytes) {
+    return btoa(String.fromCharCode.apply(null, crypto.getRandomValues(new Uint8Array(bytes)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function appLogin(done, choose, ask) {
+    var verifier = randomText(48), state = 'app-' + randomText(18);
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function(hash) {
+      var challenge = btoa(String.fromCharCode.apply(null, new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      var params = { client_id: CLIENT_ID, response_type: 'code', redirect_uri: APP_RETURN, scope: SCOPES, access_type: 'offline',
+        include_granted_scopes: 'true', state: state, code_challenge: challenge, code_challenge_method: 'S256' };
+      var prompt = $.trim((choose ? 'select_account ' : '') + (ask ? 'consent' : ''));
+      if (prompt) params.prompt = prompt;
+      if (!choose && hint) params.login_hint = hint;
+      inApp.signIn('https://accounts.google.com/o/oauth2/v2/auth?' + $.param(params), function(back) {
+        if (!back) return done(false, 'closed');
+        var q = new URLSearchParams((back.split('?')[1] || '').split('#')[0]);
+        if (q.get('state') !== state) return done(false, 'not this sign-in');
+        if (q.get('error') || !q.get('code')) return done(false, q.get('error') || 'no code');
+        if ((q.get('scope') || '').split(' ').indexOf(SCOPE) < 0) return done(false, 'access to tasks wasn\u2019t ticked');
+        cloud.signIn(q.get('code'), function(answer, email) {
+          if (!answer) return done(false, email);
+          if (email) hint = email;
+          keep({ token: answer.access_token, until: Date.now() + (answer.expires_in - 60) * 1000, scope: answer.scope || '' });
+          done(true, '', answer.kept);
+        }, { redirect: APP_RETURN, verifier: verifier });
+      });
+    }, function() { done(false, 'no crypto'); });
   }
 
   return {
