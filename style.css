@@ -594,9 +594,30 @@ body:not(.can-share) .share-only {
 }
 
 /* Who else changed a task in a shared list, in the last day */
-.face.changer {
+.face.changer,
+.face.editor {
   margin: 3px 2px 0 4px;
   border-width: 1px;
+}
+
+/* Who has a shared list open now, and on a task, who is typing in it: ringed, as in
+   Google Docs */
+.face.here {
+  position: relative; /* over the next face, so its ring shows */
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.face.editor {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+li:has(> .face.editor) > .face.changer {
+  display: none;
+}
+
+/* ...and its row has a fainter bar than the one you're in */
+ul.list li:has(> .face.editor):not(.selected, .picked) {
+  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .face.more-people {

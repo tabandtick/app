@@ -770,6 +770,11 @@ $(document).ready(function() {
 			var row = $(this).closest('li');
 			renderMeta(row);
 			saveSoon(row.children('.todo'));
+			tellEditing(row.children('.todo')[0].card, row); // in a shared list, the others see your face on it
+		})
+		.on('focusout', 'ul.list li', function(event) {
+			var el = $(this).children('.todo')[0];
+			if (el && !$(this).has(event.relatedTarget).length) tellEditing(el.card, null); // left it
 		})
 		// Pressing the circle doesn't take the focus: if it did, the task being edited would
 		// close up (or go, if empty), moving the circle before the click lands

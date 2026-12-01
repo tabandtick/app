@@ -224,7 +224,8 @@ check('the link is gone from the address', await sam.js(`location.hash`), '');
 await eventually('Sam is asked for that permission, without having to find it in the share dialog',
   () => sam.js(`[$('#message').is(':visible'), $('#message span').text(), $('#message button').text()]`),
   [true, 'To keep shared lists in your Google Tasks too, Tab & Tick needs your permission.', 'Allow']);
-check('Sam’s list shows Alex', await sam.js(`${cardOf('Shopping')}.find('.sharers').attr('title')`), 'Shared with Alex');
+await eventually('Sam’s list shows Alex, ringed, as Alex has it open now', () => sam.js(`(function() { var s = ${cardOf('Shopping')}.find('.sharers'); return [s.attr('title'), s.find('.face.here').length]; })()`),
+  ['Shared with Alex. Alex has it open now', 1]);
 check('Sam’s menu says Leave, not Delete', await sam.js(`${cardOf('Shopping')}.find('[data-list-do=delete]').text()`), 'Leave list');
 await sam.js(`shareList(${cardOf('Shopping')}[0].list); true`);
 await eventually('the share dialog asks Sam’s permission for Google Tasks', () => sam.js(`[$('#share .copy-state span').text(), $('#share .copy-state button').text()]`),
@@ -238,7 +239,7 @@ check('as the dialog says', await sam.js(`$('#share .copy-state span').text()`),
 check('...having said at once that it was on its way', await sam.js(`copyTexts[0]`), 'Adding it to your Google Tasks…');
 check('and the ask in the message is gone', await sam.js(`$('#message').is(':visible') && $('#message span').text().indexOf('needs your permission') >= 0`), false);
 await sam.js(`$('#share .close').click(); true`);
-await eventually('still once, with its people', async () => [await sidebar(sam), await seen(sam, 'Shopping'), await sam.js(`${cardOf('Shopping')}.find('.sharers').attr('title')`)], ['My Tasks, Shopping', 'Milk, Bread, -Seeded', 'Shared with Alex']);
+await eventually('still once, with its people', async () => [await sidebar(sam), await seen(sam, 'Shopping'), await sam.js(`${cardOf('Shopping')}.find('.sharers').attr('title')`)], ['My Tasks, Shopping', 'Milk, Bread, -Seeded', 'Shared with Alex. Alex has it open now']);
 
 // ---- Changes reach the other person in moments, and say who made them
 await alex.js(`hideMessage(); true`);
@@ -421,6 +422,25 @@ await sam.js(release);
 await alex.js(`reload = reloadAsUsual; ${release}`);
 await eventually('then they’re in Alex’s Google list, and shown from there, once', async () => [(await inGoogle('alex', 'Food shop')).tasks.slice(0, 2), await seen(alex, 'Food shop'), await alex.js(`${cardOf('Food shop')}.find('li.arriving').length`)],
   [['Flour (plain)', 'Eggs (free range)'], 'Flour (plain), Eggs (free range)', 0], 12000);
+
+// Who's here, as in Google Docs: by Share, a ring round the faces of the others who have
+// the list open now, and on a task, the face of whoever is typing in it
+const sharers = p => p.js(`(function() { var s = ${cardOf('Food shop')}.find('.sharers'); return [s.attr('aria-label'), s.find('.face.here').length]; })()`);
+const editors = p => p.js(`${cardOf('Food shop')}.find('.face.editor').map(function() { return $(this).siblings('.todo').val().split(',')[0] + ': ' + $(this).attr('aria-label'); }).get()`);
+await eventually('Alex sees that Sam has the list open', () => sharers(alex), ['Shared with Sam. Sam has it open now', 1]);
+await sam.js(`hideMessage(); var t = ${row('Food shop', 'Eggs (free range)')}; t.focus(); t.setCursorPosition(17); true`);
+await sam.type(', 6');
+await eventually('Sam types in Eggs: Alex sees Sam’s face on it', () => editors(alex), ['Eggs (free range): Sam is editing this']);
+await shot(alex, 'editing');
+check('...though not on Sam’s own page', await editors(sam), []);
+await sam.js(`document.activeElement.blur(); true`);
+await eventually('Sam leaves it: the face goes, and Alex has the change', async () => [await editors(alex), await seen(alex, 'Food shop')], [[], 'Flour (plain), Eggs (free range), 6']);
+const samFood = await sam.js(`${cardOf('Food shop')}[0].list`);
+await sam.js(`showList('${samFood}', false); true`);
+await eventually('Sam hides the list: Alex no longer sees Sam as having it open', () => sharers(alex), ['Shared with Sam', 0]);
+await sam.js(`showList('${samFood}', true); true`);
+await eventually('Sam shows it again: so does Alex', () => sharers(alex), ['Shared with Sam. Sam has it open now', 1]);
+await eventually('(Sam’s page has it again)', () => seen(sam, 'Food shop'), 'Flour (plain), Eggs (free range), 6');
 
 // Sam leaves; Alex deletes
 await sam.js(`shared.remove(${cardOf('Food shop')}[0].list); true`);

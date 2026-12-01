@@ -35,6 +35,9 @@ var shared = (function() {
     poke: poke,
     told: told,
     googleIdOf: googleIdOf,
+    showing: showing,
+    editing: editing,
+    here: here,
     annotate: annotate,
     copyOf: copyOf,
     addBack: addBack,
@@ -462,18 +465,129 @@ var shared = (function() {
     // ...and as they're made, ahead of the sync: see told() and heardLive(). It's a
     // private channel, so it's joined with your sign-in, which Realtime is given first:
     // otherwise it joins with just the app's key, and isn't let in.
+    // Who has it open is told there too: see track().
     var c = db, began = session;
     c.realtime.setAuth().then(function() {
       if (c !== db || began !== session || !f.channel || f.wire) return; // gone since
-      f.wire = c.channel('live:' + f.id, { config: { private: true, broadcast: { self: false } } })
-        .on('broadcast', { event: 'task' }, function(message) { heardLive(f, message.payload || {}); })
-        .subscribe();
+      join(f);
     }, function() {});
   }
 
+  function join(f) {
+    var wire = f.wire = db.channel('live:' + f.id, { config: { private: true, broadcast: { self: false } } })
+      .on('broadcast', { event: 'task' }, function(message) { heardLive(f, message.payload || {}); })
+      .on('broadcast', { event: 'here' }, function(message) { heardHere(f, message.payload || {}); })
+      .subscribe(function(status) {
+        if (f.wire !== wire) return; // left
+        f.joined = status === 'SUBSCRIBED';
+        clearTimeout(f.hereTimer);
+        if (f.joined) {
+          f.told = '';
+          return track(f);
+        }
+        // Closed by the server (Realtime gives up on a channel it closes): joined afresh
+        if (status !== 'CLOSED') return;
+        f.wire = null;
+        db.removeChannel(wire);
+        setTimeout(function() { if (f.channel && !f.wire && db) join(f); }, 5000);
+      });
+  }
+
   function unlisten(f) {
-    if (db) $.each([f.channel, f.wire], function(i, c) { if (c) db.removeChannel(c); });
-    f.channel = f.wire = null;
+    var wire = f.wire;
+    if (wire && f.joined && f.told) sayHere(f, { open: false }); // gone, if it gets there in time
+    clearTimeout(f.hereTimer);
+    clearTimeout(f.sweep);
+    f.wire = null;
+    f.joined = false;
+    f.here = null;
+    if (db) $.each([f.channel, wire], function(i, c) { if (c) db.removeChannel(c); });
+    f.channel = null;
+  }
+
+  // ---- Who's here, as in Google Docs: the others with a shared list open now, and
+  // the task each is typing in. You're here while its card is on your screen and the
+  // page isn't hidden (with the extension, every new tab has it, so that alone would say
+  // little), and editing a task once you've typed in it, until you leave it.
+  //
+  // Each page says so on the list's live channel when it changes, and again every 20
+  // seconds while it has the list open; anyone not heard from for a minute has gone.
+  // (Realtime's own presence lets each page change it only 5 times in 30 seconds, then
+  // closes the channel: switching tabs does that.)
+  var HERE_EVERY = 20000, HERE_FOR = 60000;
+
+  function track(f, again) {
+    if (!f.wire || !f.joined || !me) return;
+    var open = !document.hidden && !!window.cardFor && cardFor(visibleId(f.id)).filter(':visible').length > 0;
+    var state = open ? JSON.stringify(f.editing || null) : '';
+    clearTimeout(f.hereTimer);
+    if (open) f.hereTimer = setTimeout(function() { track(f, true); }, HERE_EVERY);
+    if (state === f.told && !again) return;
+    var opened = open && !f.told; // and so asks who else is here
+    f.told = state;
+    sayHere(f, { open: open, editing: open ? f.editing || null : null, ask: opened });
+  }
+
+  function sayHere(f, message) {
+    message.by = me;
+    try {
+      f.wire.send({ type: 'broadcast', event: 'here', payload: message }).then(null, function() {});
+    } catch (e) { /* said again in 20 seconds */ }
+  }
+
+  // Cards shown or hidden, or the page: who's here changes
+  function showing() {
+    $.each(known, function(id, f) { track(f); });
+  }
+  document.addEventListener('visibilitychange', showing);
+
+  // The task you're typing in, by its id here, or null once you've left it
+  function editing(listId, taskId) {
+    var hub = hubOf(listId), f = hub && known[hub];
+    if (!f) return;
+    f.editing = !taskId ? null : isCloud(listId) ? { id: taskId } : (f.hubIds && refOf(f, taskId)) || null;
+    track(f);
+  }
+
+  function heardHere(f, message) {
+    var by = message.by;
+    if (typeof by !== 'string' || !by || by === me) return; // you, in another tab
+    var here = f.here || (f.here = {});
+    if (message.open) here[by] = { editing: message.editing || null, at: Date.now() };
+    else delete here[by];
+    if (message.ask && f.told) track(f, true); // someone has just opened it: say you're here
+    sweep(f);
+    if (window.showHere) showHere(visibleId(f.id));
+  }
+
+  // Those not heard from for a while have gone
+  function sweep(f) {
+    clearTimeout(f.sweep);
+    if (!f.here || !Object.keys(f.here).length) return;
+    f.sweep = setTimeout(function() {
+      var gone = false;
+      $.each(f.here || {}, function(by, h) {
+        if (Date.now() - h.at < HERE_FOR) return;
+        delete f.here[by];
+        gone = true;
+      });
+      if (gone && window.showHere) showHere(visibleId(f.id));
+      sweep(f);
+    }, 10000);
+  }
+
+  // The others with a list open: [{ person, row }], row being the task they're typing
+  // in, as rowFor() in tasks.js finds it, or null
+  function here(listId) {
+    var hub = hubOf(listId), f = hub && known[hub], cloud = isCloud(listId);
+    if (!f || !f.here) return [];
+    return $.map(Object.keys(f.here), function(user) {
+      var person = f.people && f.people[user], at = f.here[user].editing, row = null;
+      if (!person) return null;
+      if (at && cloud) row = typeof at.id === 'string' ? { id: at.id } : null;
+      else if (at && f.googleIds) row = rowRef(f, user, at) || null;
+      return { person: person, row: row };
+    });
   }
 
   function heard(f, row) {
