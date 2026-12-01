@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Tab & Tick",
+    "slug": "tabandtick",
+    "owner": "startbook",
+    "version": "1.0.0",
+    "scheme": "tabandtick",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "bundleIdentifier": "com.tabandtick.app",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.tabandtick.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-web-browser"
+    ]
+  }
+}

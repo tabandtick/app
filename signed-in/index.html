@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Signed in: Tab &amp; Tick</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="/icons/icon-32.png" type="image/png">
+    <link rel="stylesheet" href="/site.css">
+  </head>
+  <body class="site">
+    <header>
+      <a class="home" href="/"><img src="/icons/logo.svg" width="32" height="32" alt=""> <span>Tab &amp; Tick</span></a>
+    </header>
+    <main class="text">
+      <h1>Signed in</h1>
+      <p id="back" hidden><a class="button" href="#">Back to Tab &amp; Tick</a></p>
+      <p id="nothing">There&rsquo;s nothing to do here. <a href="/">Open Tab &amp; Tick</a>.</p>
+    </main>
+    <script>
+      // Tab & Tick's iPhone and Android app signs in to Google in the phone's browser,
+      // which Google sends back here: on to the app, with the one-time code (useless
+      // without the secret only the app's page has: see appLogin in auth.js). Only for
+      // the app's own sign-ins, whose state starts "app-". If the phone doesn't go on
+      // by itself, a tap does it.
+      var back = /^\?(?:.*&)?state=app-[\w-]+(?:&|$)/.test(location.search) ? 'tabandtick://signed-in' + location.search : null;
+      if (back) {
+        document.getElementById('nothing').hidden = true;
+        document.getElementById('back').hidden = false;
+        document.querySelector('#back a').href = back;
+        location.replace(back);
+      }
+    </script>
+  </body>
+</html>
