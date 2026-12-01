@@ -42,6 +42,28 @@
           "iosShareExtensionName": "Tab & Tick Share"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "TabTickShare",
+                  "bundleIdentifier": "com.tabandtick.app.share-extension",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.tabandtick.app"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "50625c42-5489-4bde-835d-75d5a517e610"
+      }
+    }
   }
 }
