@@ -9,6 +9,10 @@ does, without a new app.
   sends it back to `tabandtick.com/signed-in/`, which hands the one-time code on to the
   app (`tabandtick://signed-in`), and so to the page, which swaps it at the server as
   the website does. The code is useless without the page's own secret (PKCE).
+- **Share to Tab & Tick.** Sharing a link or some text from another app (Safari, Notes,
+  Mail...) adds it as a task, in the list on screen: named by the page's title or the
+  text's first line, with the link in its notes (`expo-share-intent`, then `addShared`
+  in `../tasks.js`, once the page has said it's ready).
 - **Links** away from the app itself (help, privacy, other sites) open in the phone's
   browser.
 
