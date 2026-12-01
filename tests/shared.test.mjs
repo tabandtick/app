@@ -442,6 +442,39 @@ await sam.js(`showList('${samFood}', true); true`);
 await eventually('Sam shows it again: so does Alex', () => sharers(alex), ['Shared with Sam. Sam has it open now', 1]);
 await eventually('(Sam’s page has it again)', () => seen(sam, 'Food shop'), 'Flour (plain), Eggs (free range), 6');
 
+// Siri: Alex makes a key for the shortcut, and says what to add, as the shortcut sends it
+const now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+const siri = async (key, text) => {
+  const r = await fetch(SYNC + 'voice', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: JSON.stringify({ text, today }) });
+  return r.status + ' ' + await r.text();
+};
+const siriKeys = () => alex.js(`$('#siri .siri-keys li span').map(function() { return this.textContent.replace(/made \\d+ \\w+/, 'made …'); }).get()`);
+await alex.js(`hideMessage(); $('#siri-button').click(); true`);
+check('Siri in the account menu: tasks go to your first list unless you name one', await alex.js(`[$('#siri')[0].open, $('#siri select option').map(function() { return $(this).text(); }).get()]`),
+  [true, ['My Tasks (your first list)', 'Food shop', 'Garden']]);
+await alex.js(`$('#siri .make').click(); true`);
+await eventually('a key needs the server to have Alex’s Google sign-in, to add tasks with', () => alex.js(`$('#siri .siri-note span').text()`), 'Tab & Tick’s server needs your permission to add tasks to your Google Tasks.');
+sql(`insert into public.google_tokens (google_sub, refresh_token) values ('g-alex', 'sealed') on conflict do nothing`); // as Allow would
+await alex.js(`$('#siri .make').click(); true`);
+await eventually('then Alex makes a key, shown once', async () => /^tt_[0-9a-f]{48}$/.test(await alex.js(`$('#siri .key').text()`)) && await alex.js(`$('#siri .siri-note')[0].hidden`), true);
+const key = await alex.js(`$('#siri .key').text()`);
+await eventually('...and listed', siriKeys, ['Key made …, not used yet']);
+await shot(alex, 'siri');
+check('“Bread to food shop”: added to that list, and Siri says so', await siri(key, 'Bread to food shop'), '200 Added “Bread” to Food shop.');
+await eventually('...in Alex’s Google list, and through the sync, Sam’s page', async () => [(await inGoogle('alex', 'Food shop')).tasks.includes('Bread'), (await seen(sam, 'Food shop')).split(', ').includes('Bread')], [true, true], 12000);
+check('“Call the plumber tomorrow”: to the first list, for tomorrow', await siri(key, 'Call the plumber tomorrow'), '200 Added “Call the plumber” to My Tasks, for tomorrow.');
+check('...which has it', (await inGoogle('alex', 'My Tasks')).tasks.includes('Call the plumber'), true);
+await alex.js(`$('#siri select').val(${cardOf('Garden')}[0].list).trigger('change'); true`);
+await wait(500);
+check('Alex chooses Garden for tasks with no list named', await siri(key, 'Mow the lawn again'), '200 Added “Mow the lawn again” to Garden.');
+check('a wrong key is told so', await siri('tt_' + '0'.repeat(48), 'Milk'), '401 This shortcut’s key isn’t right. Make a new one in Tab & Tick, under Siri in the account menu.');
+await alex.js(`showSiriKeys(); true`);
+await eventually('the key shows it’s been used', siriKeys, ['Key made …, last used just now']);
+await alex.js(`$('#siri .siri-keys button').click(); true`);
+await eventually('Alex removes it', siriKeys, []);
+check('...and it no longer works', (await siri(key, 'Milk')).slice(0, 3), '401');
+await alex.js(`$('#siri .close').click(); true`);
+
 // Sam leaves; Alex deletes
 await sam.js(`shared.remove(${cardOf('Food shop')}[0].list); true`);
 await wait(100);

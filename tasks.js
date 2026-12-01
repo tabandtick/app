@@ -648,6 +648,80 @@ function showCopyState(id) {
   button.toggle(!!action).text(label).off('click').on('click', function() { if (action) action(); });
 }
 
+// ---- Siri: "Hey Siri, add a task" runs a shortcut that sends what you said to Tab &
+// Tick's server with a key of yours (supabase/functions/voice). The key is made here,
+// shown once, and can be removed; the server keeps only its hash.
+
+function showSiri() {
+  closeMenu();
+  var dialog = $('#siri');
+  dialog.find('.key-made').prop('hidden', true).find('.key').text('');
+  dialog.find('.make').prop('disabled', false);
+  siriNote('');
+  showSiriKeys();
+  dialog.find('.make').off('click').on('click', makeSiriKey);
+  dialog.find('.copy').off('click').on('click', function() {
+    var button = $(this);
+    navigator.clipboard.writeText(dialog.find('.key').text()).then(function() {
+      button.text('Copied');
+      setTimeout(function() { button.text('Copy'); }, 2000);
+    }, function() { /* it's there to select */ });
+  });
+  dialog.find('select').off('change').on('change', function() {
+    shared.setVoiceList($(this).val(), function() {}, function(status) { showFailure('Couldn’t change the list.', status); });
+  });
+  dialog.find('.close').off('click').on('click', function() { dialog[0].close(); });
+  dialog[0].showModal();
+}
+
+// The list tasks go to, and your keys
+function showSiriKeys() {
+  var dialog = $('#siri'), keys = dialog.find('.siri-keys'), select = dialog.find('select');
+  function fill(chosen) {
+    var mine = $.grep(lists, function(list) { return !shared.isCloud(list.id); });
+    select.empty().append($('<option value=""></option>').text(mine.length ? mine[0].title + ' (your first list)' : 'Your first list'))
+      .append($.map(mine.slice(1), function(list) { return $('<option></option>').val(list.id).text(list.title)[0]; }));
+    select.val(chosen && $.grep(mine, function(list) { return list.id === chosen; }).length ? chosen : '');
+  }
+  fill(select.val());
+  shared.voiceKeys(function(rows) {
+    if (rows.length) fill(rows[0].tasklist);
+    keys.empty().append($.map(rows, function(k) {
+      var made = new Date(k.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+      var said = 'Key made ' + made + (k.last_used_at ? ', last used ' + ago(Date.parse(k.last_used_at)) : ', not used yet');
+      return $('<li></li>').append($('<span></span>').text(said), $('<button type="button">Remove</button>').attr('aria-label', 'Remove the key made ' + made).click(function() {
+        shared.removeVoiceKey(k.id, showSiriKeys, function(status) { showFailure('Couldn’t remove that key.', status); });
+      }))[0];
+    }));
+  }, function() { keys.empty(); });
+}
+
+function makeSiriKey() {
+  var dialog = $('#siri'), make = dialog.find('.make').prop('disabled', true);
+  siriNote('');
+  shared.makeVoiceKey(dialog.find('select').val(), function(key) {
+    make.prop('disabled', false);
+    dialog.find('.key').text(key);
+    dialog.find('.key-made').prop('hidden', false);
+    showSiriKeys();
+  }, function(status, code, why) {
+    make.prop('disabled', false);
+    if (why === 'too_many') return siriNote('You have 10 keys already. Remove one you no longer use first.');
+    if (why === 'no_google' || status === 401) {
+      // The server adds tasks with your Google sign-in: in the extension, once you allow it
+      if (auth.allowServer) return siriNote('Tab & Tick’s server needs your permission to add tasks to your Google Tasks.', 'Allow', function() { allowServer(makeSiriKey); });
+      return siriNote('Log out of Tab & Tick and log in again, then make a key.');
+    }
+    siriNote('Couldn’t make a key (' + (status || 'no connection') + '). Try again.');
+  });
+}
+
+function siriNote(text, label, action) {
+  var note = $('#siri .siri-note').prop('hidden', !text);
+  note.children('span').text(text);
+  note.children('button').toggle(!!label).text(label || '').off('click').on('click', function() { if (action) action(); });
+}
+
 function copyLink(id, button) {
   navigator.clipboard.writeText(shared.link(id)).then(function() {
     if (!button) return showMessage('Link copied.', null, null, 3000);

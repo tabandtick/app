@@ -30,6 +30,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test the sync
-        run: deno test -A supabase/tests/copies.test.ts
+        run: deno test -A supabase/tests/copies.test.ts supabase/tests/voice.test.ts
       - name: Run the tests
         run: node tests/app.test.mjs && node tests/shared.test.mjs

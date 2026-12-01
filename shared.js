@@ -58,6 +58,10 @@ var shared = (function() {
     who: who,
     me: function() { return me; },
     invite: invite,
+    voiceKeys: voiceKeys,
+    makeVoiceKey: makeVoiceKey,
+    setVoiceList: setVoiceList,
+    removeVoiceKey: removeVoiceKey,
     uninvite: uninvite,
     reset: reset,
     between: between
@@ -343,7 +347,7 @@ var shared = (function() {
       if (result.error) {
         var status = result.status || undefined;
         console.info('Tab & Tick Cloud: ' + (status || 'no connection') + ' ' + (result.error.code || '') + ' ' + result.error.message);
-        if (failed) failed(status, result.error.code);
+        if (failed) failed(status, result.error.code, result.error.message);
       } else if (done) done(result.data);
     }, function() {
       if (started === session && c === db && failed) failed(undefined);
@@ -1065,6 +1069,32 @@ var shared = (function() {
   function who(listId, user) {
     var f = known[hubOf(listId)];
     return (f && f.people && f.people[user]) || null;
+  }
+
+  // ---- Siri: keys for the shortcut that adds tasks (see supabase/functions/voice)
+
+  // Yours: done([{ id, tasklist, created_at, last_used_at }])
+  function voiceKeys(done, failed) {
+    if (!client()) return later(failed, 401);
+    answer(db.from('voice_keys').select('id,tasklist,created_at,last_used_at').order('created_at'), done, failed);
+  }
+
+  // A new one, given this once: done(key). failed(status, code, why), why being
+  // 'no_google' if the server doesn't have your Google sign-in to add tasks with.
+  function makeVoiceKey(tasklist, done, failed) {
+    if (!client()) return later(failed, 401);
+    answer(db.rpc('make_voice_key', { tasklist: tasklist || null }), done, failed);
+  }
+
+  // The list they add to, for all your keys (one per device, but one choice)
+  function setVoiceList(tasklist, done, failed) {
+    if (!client()) return later(failed, 401);
+    answer(db.from('voice_keys').update({ tasklist: tasklist || null }).not('id', 'is', null), done, failed);
+  }
+
+  function removeVoiceKey(id, done, failed) {
+    if (!client()) return later(failed, 401);
+    answer(db.from('voice_keys').delete().eq('id', id), done, failed);
   }
 
   // Adds their email. They see the list when they next open Tab & Tick with it.
