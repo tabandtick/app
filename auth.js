@@ -212,7 +212,7 @@ var inApp = (function() {
     if (done) done(value);
   };
   app.tell = function(message) {
-    if (message && message.type === 'share' && window.addShared) addShared(message);
+    if (message && message.type === 'share' && window.addFromShare) addFromShare(message);
   };
   document.documentElement.classList.add('in-app');
   return {
