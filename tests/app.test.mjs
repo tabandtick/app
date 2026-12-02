@@ -994,6 +994,29 @@ await js(`calls = []; cloud.has = function(email) { return email === 'alex@examp
   auth.hint('alex@example.com'); auth.silent(function(ok) { window.silentOk = ok; }); true`);
 check('opening it after the hour, it signs in again quietly', [await js('silentOk'), await js('auth.token()'), await js('calls')], [true, 'morning', ['cloud:alex@example.com']]);
 
+// Once Google's window closes, the page says it's logging in, rather than sit on the
+// home page while the server swaps the code; if the server can't, the home page is back.
+await js(`localStorage.setItem('tabandtick-logged-out', '1'); localStorage.removeItem('tabandtick-token'); true`);
+await cdp('Page.reload');
+await wait(1200);
+await js(`window.google = { accounts: { oauth2: {
+    hasGrantedAllScopes: function() { return true; },
+    initCodeClient: function(config) { return { requestCode: function() { config.callback({ code: 'one-time' }); } }; } } } };
+  cloud.signIn = function(code, done) { window.answerSignIn = done; };
+  window.send = function(method, path, body, done) { setTimeout(function() { if (done) done({ items: [] }); }, 5); };
+  true`);
+const loggingIn = () => js(`[document.documentElement.classList.contains('home'), $('#status').is(':visible') ? $('#status').text() : '', $('body').hasClass('signed-in')]`);
+check('logged out, the home page shows', await loggingIn(), [true, '', false]);
+await js(`$('#home .log-in-button').click(); true`);
+check('when Google’s window closes, it says “Logging in…” at once, while the server answers', await loggingIn(), [false, 'Logging in…', false]);
+await js(`answerSignIn(null, 'error 500'); true`);
+await wait(50);
+check('...and if the server can’t, the home page is back, saying why', [await loggingIn(), await js(`$('#message span').text()`)],
+  [[true, '', false], 'Google didn’t log you in (error 500).']);
+await js(`$('#home .log-in-button').click(); answerSignIn({ access_token: 'new', expires_in: 3600, scope: '' }, 'alex@example.com'); true`);
+await wait(100);
+check('...and when it can, your lists', await loggingIn(), [false, '', true]);
+
 // ---- cloud.js itself, against fakes of the server's functions and Supabase's sign-in
 await js(`localStorage.setItem('tabandtick-logged-out', '1'); true`);
 await cdp('Page.reload');
@@ -1035,6 +1058,42 @@ check('cloud.js: signs in with the code, keeps a session, renews, syncs a shared
   });
 })()`), ['g1', 'kim@example.com', true, true, 'g2', 'T1', false,
   ['google-sign-in key {"code":"code-9"}', 'google-token session {}', 'google-copies session {"list":"L1"}', 'google-sign-out session {"forget":false}']]);
+check('cloud.js: answers as soon as the server has, and makes the session meanwhile; what needs it waits for it', await js(`(function() {
+  var order = [], finish, session = null;
+  var payload = btoa(JSON.stringify({ email: 'lee@example.com', sub: '43' })).replace(/=+$/, '');
+  window.fetch = function(url, options) {
+    var name = String(url).split('/functions/v1/')[1];
+    order.push(name + ' ' + (options.headers.Authorization === 'Bearer jwt-2' ? 'session' : 'key'));
+    var a = name === 'google-sign-in' ? { access_token: 'g1', expires_in: 3600, id_token: 'h.' + payload + '.sig' } : { access_token: 'g2', expires_in: 3600 };
+    return Promise.resolve(new Response(JSON.stringify(a), { status: 200 }));
+  };
+  window.supabase = { createClient: function(url, key, options) {
+    return { auth: {
+      signInWithIdToken: function() {
+        order.push('making');
+        return new Promise(function(resolve) {
+          finish = function() { session = 'jwt-2'; localStorage.setItem(options.auth.storageKey, 'x'); order.push('made'); resolve({}); };
+        });
+      },
+      getSession: function() { return Promise.resolve({ data: { session: session ? { access_token: session } : null } }); },
+      signOut: function() { session = null; return Promise.resolve({}); }
+    } };
+  } };
+  return new Promise(function(resolve) {
+    cloud.signIn('code-11', function(answer, email) {
+      order.push('answered');
+      var meanwhile = [cloud.has(email), cloud.db(email)];
+      cloud.ready(email, function() { order.push('ready'); });
+      cloud.token(email, function(fresh) {
+        order.push('token ' + fresh.access_token);
+        var after = !!cloud.db(email);
+        cloud.signOut(email);
+        resolve([meanwhile, after, order.slice()]);
+      });
+      setTimeout(finish, 30);
+    });
+  });
+})()`), [[true, null], true, ['google-sign-in key', 'making', 'answered', 'made', 'ready', 'google-token session', 'token g2']]);
 check('cloud.js: if the server doesn’t answer, it asks once more and keeps the session; only “signed out” forgets it', await js(`(function() {
   var answers = [];
   window.fetch = function(url) {

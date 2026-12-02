@@ -5,12 +5,17 @@
 // matched: see shared.js, and supabase/ for its functions and tables.
 //
 //   signIn(code, done, from)  after Google's window: done(answer, email) or done(null, reason);
-//                         answer.kept says whether the server has the account's permission
+//                         answer.kept says whether the server has the account's permission.
+//                         The session is still being made then, so as not to hold up
+//                         your lists: what needs it waits for it (ready)
+//   ready(email, done)    done() once the session being made for that account is made, or
+//                         couldn't be (at once if none is)
 //   token(email, done)    a fresh Google token: done(answer) or done(null, reason)
-//   has(email)            whether that account has a Tab & Tick session here
+//   has(email)            whether that account has a Tab & Tick session here, or is getting one
 //   signOut(email, forget)  end the session here and on the server. The server keeps its
 //                         permission while you're in a shared list, unless forget.
-//   db(email)             the Supabase client for that account, for shared lists
+//   db(email)             the Supabase client for that account, for shared lists; null while
+//                         its session is being made
 //   withIdToken(email, idToken, nonce, done)  a session from Google's ID token, as the
 //                         extension gets one: done(ok)
 //   allow(code, redirect, done)  the extension's code from Google's page, so the server
@@ -23,6 +28,7 @@ var cloud = (function() {
   var URL = 'https://kmaekpihwhuzsbumlafb.supabase.co';
   var KEY = 'sb_publishable_RNkKyMnnza-258qdH5Wb5Q_j18x80t1'; // public: it only names the project
   var clients = {};
+  var making = {}; // email: what's waiting for the session being made for that account
 
   function storageKey(email) {
     return 'tabandtick-session:' + email;
@@ -53,10 +59,17 @@ var cloud = (function() {
     } catch (e) { return ''; }
   }
 
+  function ready(email, done) {
+    if (making[email]) making[email].push(done);
+    else done();
+  }
+
   function session(email, done) {
     var c = client(email);
     if (!c) return done(null);
-    c.auth.getSession().then(function(result) { done(result.data && result.data.session); }, function() { done(null); });
+    ready(email, function() {
+      c.auth.getSession().then(function(result) { done(result.data && result.data.session); }, function() { done(null); });
+    });
   }
 
   return {
@@ -66,18 +79,27 @@ var cloud = (function() {
         if (status !== 200 || !answer.access_token) return done(null, answer.reason || answer.error || (status ? 'error ' + status : 'no connection'));
         var email = emailOf(answer.id_token), c = email && client(email);
         if (!c) return done(answer, email);
-        // With the session, the server can renew this account's Google token later. If
-        // it can't be had, the token still works for its hour.
+        // With the session, the server can renew this account's Google token later. It's
+        // made while your lists load, as they need only the token. If it can't be had,
+        // the token still works for its hour.
+        var waiting = making[email] = [];
+        function made() {
+          if (making[email] === waiting) delete making[email];
+          waiting.splice(0).forEach(function(f) { f(); });
+        }
         c.auth.signInWithIdToken({ provider: 'google', token: answer.id_token }).then(function(result) {
           if (result.error) console.warn('Tab & Tick Cloud:', result.error.message);
-          done(answer, email);
-        }, function() { done(answer, email); });
+          made();
+        }, made);
+        done(answer, email);
       });
     },
 
     token: function(email, done) { renew(email, done, true); },
 
-    db: client,
+    db: function(email) { return making[email] ? null : client(email); },
+
+    ready: ready,
 
     allow: function(code, redirect, done) {
       call('google-sign-in', { code: code, redirect_uri: redirect }, null, function(status, answer) {
@@ -104,6 +126,7 @@ var cloud = (function() {
     },
 
     has: function(email) {
+      if (email && making[email]) return true;
       try { return !!(email && localStorage.getItem(storageKey(email))); } catch (e) { return false; }
     },
 

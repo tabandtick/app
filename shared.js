@@ -369,11 +369,13 @@ var shared = (function() {
   // gone since last time (deleted, or you were removed) go from the page.
   var tried = {}; // accounts whose quiet session was tried, in the extension
 
-  function start(done) {
+  function start(done, made) {
     var email = currentAccount();
+    // Just after logging in on the website, the server's session is still being made
+    if (!made && email && window.cloud && cloud.ready) return cloud.ready(email, function() { start(done, true); });
     if (!available() && auth.cloudSession && email && !tried[email]) {
       tried[email] = true;
-      return auth.cloudSession(email, false, function() { start(done); });
+      return auth.cloudSession(email, false, function() { start(done, true); });
     }
     if (!client()) return later(done);
     whoAmI(function() {

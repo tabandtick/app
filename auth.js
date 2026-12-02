@@ -332,6 +332,7 @@ function webAuth() {
       callback: function(response) {
         if (response.error) return done(false, response.error);
         if (!google.accounts.oauth2.hasGrantedAllScopes(response, SCOPE)) return done(false, 'access to tasks wasn\u2019t ticked');
+        if (window.loggingIn) loggingIn();
         cloud.signIn(response.code, function(answer, email) {
           if (!answer) return done(false, email); // the reason, then
           if (email) hint = email; // whichever account was chosen in Google's window
@@ -369,6 +370,7 @@ function webAuth() {
         if (q.get('state') !== state) return done(false, 'not this sign-in');
         if (q.get('error') || !q.get('code')) return done(false, q.get('error') || 'no code');
         if ((q.get('scope') || '').split(' ').indexOf(SCOPE) < 0) return done(false, 'access to tasks wasn\u2019t ticked');
+        if (window.loggingIn) loggingIn();
         cloud.signIn(q.get('code'), function(answer, email) {
           if (!answer) return done(false, email);
           if (email) hint = email;
