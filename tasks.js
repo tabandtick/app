@@ -24,6 +24,15 @@ function handleAuthClick() {
   }, loggedOut());
 }
 
+// Google's window has closed, and Tab & Tick's server is logging you in (see auth.js):
+// say so at once, rather than leave the home page as it was for those seconds. If it
+// fails, handleAuthResult shows the home page again.
+function loggingIn() {
+  if (tasksLoaded) return; // renewing, or adding an account: the lists stay as they are
+  showHome(false);
+  showStatus('Logging in\u2026');
+}
+
 // Whether you chose to log out, so a refresh doesn't log you straight back in.
 // Pass true or false to set it.
 var loggedOutHere = false;
