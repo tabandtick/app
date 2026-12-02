@@ -26,21 +26,27 @@ export function typedDate(text: string, now: Date): { title: string; due: string
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const after = (days: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
   const weekday = '(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|rsday|urday|sday)?';
-  const month = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+  // Whole names or their short forms only: "Buy 4 marbles" or "Read 3 novels" aren't dates
+  const month = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
   const NUMBERS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-  // The next such day, this year or next; none if it isn't a real date
+  // The next such day, from today: this year, or the next that has it (29 February); none
+  // if it isn't a real date
   const dayOf = (day: number, name: string) => {
     const m = MONTHS.indexOf((name || '').slice(0, 3));
-    if (m < 0 || day < 1) return null;
-    const d = new Date(today.getFullYear(), m, day);
-    if (d.getMonth() !== m) return null;
-    return d < today ? new Date(today.getFullYear() + 1, m, day) : d;
+    if (m < 0 || day < 1 || day > 31) return null;
+    for (let year = today.getFullYear(); year <= today.getFullYear() + 8; year++) {
+      const d = new Date(year, m, day);
+      if (d.getMonth() === m && d >= today) return d;
+    }
+    return null;
   };
-  const rules: [RegExp, (m: RegExpMatchArray) => Date | null][] = [
+  const rules: [RegExp, (m: RegExpMatchArray, before: string) => Date | null][] = [
     [/^(?:today|tod)$/, () => today],
     [/^(?:tomorrow|tmrw|tmr|tomorow)$/, () => after(1)],
     [/^next week$/, () => after(((8 - today.getDay()) % 7) || 7)], // Monday
-    [new RegExp('^(next |this )?' + weekday + '$'), (m) => {
+    [new RegExp('^(next |this )?' + weekday + '$'), (m, before) => {
+      // "sun", "sat" and "wed" are words too ("Enjoy the sun"): alone, only after on, by or due
+      if (!m[1] && /^(sun|sat|wed)$/.test(m[0]) && !/^(on|by|due)$/.test(before)) return null;
       const want = WEEKDAYS.indexOf(m[2].slice(0, 3)), ahead = ((want - today.getDay() + 7) % 7) || 7;
       return after(ahead + (m[1] === 'next ' ? 7 : 0));
     }],
@@ -55,8 +61,9 @@ export function typedDate(text: string, now: Date): { title: string; due: string
   const words = text.replace(/\s+$/, '').split(/\s+/);
   for (let take = Math.min(4, words.length - 1); take >= 1; take--) { // the longest ending first
     const end = words.slice(-take).join(' ').toLowerCase(), rest = words.slice(0, -take);
+    const before = (rest[rest.length - 1] || '').toLowerCase();
     for (const [re, read] of rules) {
-      const m = end.match(re), date = m && read(m);
+      const m = end.match(re), date = m && read(m, before);
       if (!date) continue;
       if (/^(on|by|due)$/i.test(rest[rest.length - 1] || '') && rest.length > 1) rest.pop();
       return { title: rest.join(' '), due: isoDay(date) };

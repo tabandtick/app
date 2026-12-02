@@ -40,8 +40,9 @@ Deno.test('dates are read as Tab & Tick reads them', async () => {
   const appTypedDate = new Function(iso + app.slice(from, to) + 'return typedDate;')();
   const phrases = ['Pay rent fri', 'Dentist tomorrow', 'Birthday on 5 dec', 'Taxes 31/1', 'Call in 2 weeks', 'Plan next week', 'Gym next tuesday',
     'Party dec 24th', 'Today', 'Nothing here', 'Leap 29/2', 'Bad 31/4', 'Lunch tod', 'Run due sat', 'x in 10 days', 'Sale 1st jan', 'Meet sun',
-    'Birthday on the 5th of December', 'Party December the 24th', 'Pay this Friday', 'Trip in two weeks', 'Call in a day', 'Odd the 30th of February', 'in an hour'];
-  for (const now of [MON, new Date(2026, 11, 31), new Date(2028, 1, 28), new Date(2026, 5, 7)]) {
+    'Birthday on the 5th of December', 'Party December the 24th', 'Pay this Friday', 'Trip in two weeks', 'Call in a day', 'Odd the 30th of February', 'in an hour',
+    'Buy 4 marbles', 'Read 3 novels', 'Enjoy the sun', 'Football sat', 'Football on sat', 'Party this sun', 'Exam 3 sept', 'Birthday 5 dec.', 'Birthday 29 feb'];
+  for (const now of [MON, new Date(2026, 11, 31), new Date(2028, 1, 28), new Date(2026, 5, 7), new Date(2028, 2, 5)]) {
     for (const p of phrases) assertEquals(typedDate(p, now), appTypedDate(p, now), p + ' on ' + now.toDateString());
   }
 });
