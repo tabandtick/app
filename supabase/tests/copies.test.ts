@@ -6,7 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { FakeGoogle } from './fake_google.ts';
-import { between, type Deps, staying, syncDue, syncMine } from '../functions/_shared/copies.ts';
+import { between, Busy, type Deps, staying, syncDue, syncMine } from '../functions/_shared/copies.ts';
 
 const status = JSON.parse(new TextDecoder().decode((await new Deno.Command('supabase', { args: ['status', '-o', 'json'], stderr: 'null' }).output()).stdout));
 const db = createClient(status.API_URL, status.SECRET_KEY || status.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
@@ -253,6 +253,20 @@ Deno.test('shared lists are everyone\'s Google Tasks lists, kept in sync', async
     await sql(`update public.google_copies set synced_at = now() where list_id = '${list}'`); // only the change makes them due
     assertEquals(await syncDue(d, null), 3); // Sam changed it in Tab & Tick, so his Google list is behind too
     assertEquals(fake.view(A, shop.id)[0], 'Green apples');
+  });
+
+  await t.step('if Google is busy giving one person\'s token, the others still sync, and theirs tries later', async () => {
+    await as(SAM, `update public.tasks set notes = 'Ripe ones' where list_id = '${list}' and title = 'Green apples'`);
+    await sql(`update public.google_copies set synced_at = now() where list_id = '${list}'`);
+    const token = d.token, notes = () => [fake.find(A, shop.id, 'Green apples')!.notes, fake.find(S, samList, 'Green apples')!.notes];
+    d.token = (sub) => sub === 'g-alex' ? Promise.reject(new Busy('google token 503')) : token(sub);
+    assertEquals(await syncDue(d, null), 3); // it used to stop the round
+    d.token = token;
+    assertEquals(notes(), [undefined, 'Ripe ones']);
+    const c = await copyOf(list, ALEX);
+    assert(c.dirty && c.next_try, 'tries again later');
+    await sync(ALEX);
+    assertEquals(notes(), ['Ripe ones', 'Ripe ones']);
   });
 
   await t.step('a check when nothing changed costs two requests a list', async () => {

@@ -219,16 +219,17 @@ export async function syncCopy(d: Deps, c: Copy, asked = false): Promise<Outcome
   let calls = 0;
   const done = (fields: Record<string, unknown>) =>
     db.from('google_copies').update({ ...fields, locked_until: null }).eq('list_id', c.list_id).eq('user_id', c.user_id);
-  const token = c.google_sub ? await d.token(c.google_sub) : null;
-  if (!token) {
-    await done({ state: 'needs_permission', error: null });
-    return { state: 'needs_permission', tasklist: c.tasklist, calls };
-  }
-  const g = async (method: string, path: string, body?: unknown) => {
-    calls++;
-    return await d.google(method, path, token, body);
-  };
   try {
+    // Getting the token can find Google busy too: tried again, as for the sync
+    const token = c.google_sub ? await d.token(c.google_sub) : null;
+    if (!token) {
+      await done({ state: 'needs_permission', error: null });
+      return { state: 'needs_permission', tasklist: c.tasklist, calls };
+    }
+    const g = async (method: string, path: string, body?: unknown) => {
+      calls++;
+      return await d.google(method, path, token, body);
+    };
     const result = await sync(d, c, g, asked);
     await done({ ...result, state: 'on', error: null, next_try: null, synced_at: new Date().toISOString() });
     return { state: 'on', tasklist: result.tasklist, calls };
@@ -614,12 +615,16 @@ export async function syncDue(d: Deps, lists: string[] | null): Promise<number> 
 export async function removeCopies(d: Deps): Promise<void> {
   const { data } = await d.db.from('google_copies_to_remove').select('id,user_id,tasklist').order('id').limit(20);
   for (const r of (data || []) as { id: number; user_id: string; tasklist: string }[]) {
-    const { data: sub } = await d.db.rpc('google_sub_of', { u: r.user_id });
-    const token = sub ? await d.token(sub as string) : null;
-    if (!token) continue; // tried again later, for a week
-    const answer = await d.google('DELETE', `users/@me/lists/${enc(r.tasklist)}`, token);
-    if (answer.status === 204 || answer.status === 200 || answer.status === 404) {
-      await d.db.from('google_copies_to_remove').delete().eq('id', r.id);
+    try {
+      const { data: sub } = await d.db.rpc('google_sub_of', { u: r.user_id });
+      const token = sub ? await d.token(sub as string) : null;
+      if (!token) continue; // tried again later, for a week
+      const answer = await d.google('DELETE', `users/@me/lists/${enc(r.tasklist)}`, token);
+      if (answer.status === 204 || answer.status === 200 || answer.status === 404) {
+        await d.db.from('google_copies_to_remove').delete().eq('id', r.id);
+      }
+    } catch (error) { // Google busy getting the token: tried again later
+      console.warn('google-copies: removing', r.id, (error as Error).message);
     }
   }
 }

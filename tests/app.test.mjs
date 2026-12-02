@@ -1023,6 +1023,24 @@ check('cloud.js: signs in with the code, keeps a session, renews, syncs a shared
   });
 })()`), ['g1', 'kim@example.com', true, true, 'g2', 'T1', false,
   ['google-sign-in key {"code":"code-9"}', 'google-token session {}', 'google-copies session {"list":"L1"}', 'google-sign-out session {"forget":false}']]);
+check('cloud.js: if the server doesn’t answer, it asks once more and keeps the session; only “signed out” forgets it', await js(`(function() {
+  var answers = [];
+  window.fetch = function(url) {
+    var name = String(url).split('/functions/v1/')[1];
+    var payload = btoa(JSON.stringify({ email: 'kim@example.com', sub: '42' })).replace(/=+$/, '');
+    var a = name === 'google-sign-in' ? [200, { access_token: 'g1', expires_in: 3600, id_token: 'h.' + payload + '.sig' }] : answers.shift();
+    return a ? Promise.resolve(new Response(JSON.stringify(a[1]), { status: a[0] })) : Promise.reject(new TypeError('offline'));
+  };
+  function token() { return new Promise(function(resolve) { cloud.token('kim@example.com', function(fresh, reason) { resolve([fresh ? fresh.access_token : reason, cloud.has('kim@example.com'), answers.length]); }); }); }
+  return new Promise(function(resolve) { cloud.signIn('code-10', function() { resolve(); }); }).then(function() {
+    var out = [];
+    answers = [[503, { error: 'server' }], [200, { access_token: 'g3', expires_in: 3600 }]];
+    return token().then(function(r) { out.push(r); answers = [[500, { error: 'server' }], [500, { error: 'server' }]]; return token(); })
+      .then(function(r) { out.push(r); answers = []; return token(); })
+      .then(function(r) { out.push(r); answers = [[401, { error: 'signed_out' }]]; return token(); })
+      .then(function(r) { out.push(r); return out; });
+  });
+})()`), [['g3', true, 0], ['error 500', true, 0], ['no connection', true, 0], ['signed_out', false, 0]]);
 
 // ---- More than one Google account. A fake Google: its window gives the account asked
 // for, or, when choosing, the one the test says; each account has its own lists. A fake
