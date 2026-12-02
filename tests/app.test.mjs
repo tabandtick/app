@@ -714,7 +714,8 @@ check('...and Cmd+Z reopens them all', (await s()).order.split(' ').sort().join(
 await js(`$('#message').hide(); undoStack = []; finishRemovals();
   tasksLoaded = true; auth.token = function() { return 'test'; }; $('#cards .list-title').first().val('Test');
   window.answerGet = function(path) {
-    if (path.indexOf('users/@me/lists') === 0) return { items: [{ id: 'L1', title: 'Test, renamed elsewhere' }, { id: 'L2', title: 'Other' }] };
+    if (path.indexOf('users/@me/lists?') === 0) return path.indexOf('pageToken=p2') > 0 ? { items: [{ id: 'L2', title: 'Other' }] } // over 100: the next page
+      : { items: [{ id: 'L1', title: 'Test, renamed elsewhere' }], nextPageToken: 'p2' };
     if (path.indexOf('lists/L1/tasks') === 0 && path.indexOf('showCompleted=false') > 0) return { items: [
       { id: 'k1', title: 'Alpha, changed elsewhere', position: '1' }, { id: 'k2', title: 'Bravo', position: '2' }] };
     if (path.indexOf('lists/L2/tasks') === 0) return { items: [] };
@@ -723,7 +724,7 @@ await js(`$('#message').hide(); undoStack = []; finishRemovals();
 await wait(3300);
 await js(`window.dispatchEvent(new Event('focus')); true`);
 await wait(800);
-check('coming back reloads the lists and their tasks', [await js(`$('#cards .list-title').map(function() { return this.value; }).get()`), (await s()).order],
+check('coming back reloads the lists, every page of them, and their tasks', [await js(`$('#cards .list-title').map(function() { return this.value; }).get()`), (await s()).order],
   [['Test, renamed elsewhere', 'Other'], 'Alpha, changed elsewhere Bravo']);
 await js(`window.answerGet = null; true`);
 
