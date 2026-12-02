@@ -887,11 +887,18 @@ function appSiriKey() {
 }
 
 function giveAppSiriKey() {
-  if (!inApp || !currentAccount()) return;
-  shared.makeVoiceKey(null, inApp.platform === 'ios' ? 'iPhone app' : 'Phone app', function(made) {
-    try { localStorage.setItem(appSiriKey(), made.id); } catch (e) { /* storage is blocked */ }
-    inApp.giveSiriKey(made.key);
-  }, function() { /* without one, Siri says to open Tab & Tick, which asks again */ });
+  var email = currentAccount();
+  if (!inApp || !email) return;
+  // The app asks as soon as your lists show, which, just after logging in, can be before
+  // the server's session is made (see cloud.signIn)
+  if (window.cloud && cloud.ready) return cloud.ready(email, make);
+  make();
+  function make() {
+    shared.makeVoiceKey(null, inApp.platform === 'ios' ? 'iPhone app' : 'Phone app', function(made) {
+      try { localStorage.setItem(appSiriKey(), made.id); } catch (e) { /* storage is blocked */ }
+      inApp.giveSiriKey(made.key);
+    }, function() { /* without one, Siri says to open Tab & Tick, which asks again */ });
+  }
 }
 
 function forgetAppSiriKey(done) {
