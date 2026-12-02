@@ -1337,6 +1337,18 @@ await js(`appPosts = []; auth.login(function(ok, reason) { window.loginResult = 
 await wait(100);
 await js(`tabandtickApp.answer(appPosts[0].id, null); true`);
 check('closing Google’s page logs nothing in', await js('loginResult'), [false, 'closed']);
+await js(`appPosts = []; window.keyCalls = []; currentAccount('alex@example.com');
+  shared.makeVoiceKey = function(list, label, done) { keyCalls.push('make ' + label); done({ id: 'k1', key: 'tt_' + 'a'.repeat(48) }); };
+  shared.removeVoiceKey = function(id, done) { keyCalls.push('remove ' + id); done(); };
+  window.realReady = cloud.ready; cloud.ready = function(email, done) { keyCalls.push('ready ' + email); window.sessionMade = done; };
+  tabandtickApp.tell({ type: 'needSiriKey' }); true`);
+check('the iPhone app asks for a key for Siri: the page waits for the server’s session, if it’s still being made', await js('keyCalls'), ['ready alex@example.com']);
+await js(`sessionMade(); cloud.ready = realReady; true`);
+check('...then makes one, labelled, and gives it to the app', await js(`[keyCalls,
+  appPosts.filter(function(m) { return m.type === 'siriKey'; }).map(function(m) { return /^tt_a{48}$/.test(m.key); })]`), [['ready alex@example.com', 'make iPhone app'], [true]]);
+await js(`appPosts = []; forgetAppSiriKey(function() { window.forgot = true; }); true`);
+check('logging out removes it, and tells the app to forget it', await js(`[keyCalls, forgot, appPosts.map(function(m) { return m.type + ':' + m.key; })]`),
+  [['ready alex@example.com', 'make iPhone app', 'remove k1'], true, ['siriKey:null']]);
 await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fakeApp.result.identifier });
 await cdp('Page.navigate', { url: base + 'signed-in/?state=app-abc_123&code=c2&scope=x' });
 await wait(300);

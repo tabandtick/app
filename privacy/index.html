@@ -26,7 +26,7 @@
 
     <main class="text">
       <h1>Privacy</h1>
-      <p>Tab &amp; Tick is a to-do list that works with Google Tasks, as a website, as a Chrome extension, and as an iPhone and Android app. Tab &amp; Tick is a trading name of STARTBOOK LTD, a company registered in England and Wales (number 12743199), which is responsible for the data described here (the &ldquo;data controller&rdquo;). <strong>Your Google Tasks go straight between your browser and Google: we never receive or store them.</strong> The only exception is lists you choose to share with other people: our server keeps a record of each, and keeps everyone&rsquo;s copy of it in their Google Tasks up to date.</p>
+      <p>Tab &amp; Tick is a to-do list that works with Google Tasks, as a website, as a Chrome extension, and as an iPhone and Android app. Tab &amp; Tick is a trading name of STARTBOOK LTD, a company registered in England and Wales (number 12743199), which is responsible for the data described here (the &ldquo;data controller&rdquo;). <strong>Your Google Tasks go straight between your browser and Google: we never receive or store them.</strong> The exceptions are lists you choose to share with other people, of which our server keeps a record, keeping everyone&rsquo;s copy of it in their Google Tasks up to date; and tasks you add with Siri, if you set that up, which pass through our server on their way to your Google Tasks.</p>
 
       <h2>What it uses</h2>
       <p>When you log in, you allow Tab &amp; Tick to see and change your Google Tasks: your lists and their tasks, including titles, notes, due dates and whether they&rsquo;re done. It uses these only to show your lists and make the changes you ask for.</p>
@@ -43,9 +43,10 @@
         <li>your Google account&rsquo;s ID, email address, name and picture link, as your Tab &amp; Tick account;</li>
         <li>a sign-in token from Google, encrypted, which lets the server get you a new hour-long Google key when the last runs out. It can only be used for what you agreed to when logging in: your tasks, and your name, email and picture (and, for anyone who used shared lists before December 2026, when they were kept in Google Drive, the Drive files Tab &amp; Tick made).</li>
       </ul>
-      <p>The server uses the token for two things only: to hand your browser a new key, and, if you&rsquo;re in a shared list, to keep your Google list for it matched with everyone else&rsquo;s. For that it reads and changes your shared lists in Google Tasks, and no other lists: Google&rsquo;s permission covers all your tasks, but the server only ever opens the shared lists it knows by their ID. We use this information for nothing else.</p>
+      <p>The server uses the token for three things only: to hand your browser a new key; if you&rsquo;re in a shared list, to keep your Google list for it matched with everyone else&rsquo;s, for which it reads and changes your shared lists in Google Tasks; and, if you&rsquo;ve set up Siri, to add the tasks you tell Siri to your Google Tasks, for which it reads your lists&rsquo; names, to find the one you named, and adds the task, reading no other tasks. Google&rsquo;s permission covers all your tasks, but the server opens no other lists, and does nothing else with them. We use this information for nothing else.</p>
       <p><strong>Shared lists.</strong> For each shared list: its name, its tasks (titles, notes, due dates, whether they&rsquo;re done, their order, and who last changed each one), the email address of each person in it, and the ID of each person&rsquo;s Google list for it, with the ID of each task in it. Only the people in a list can see it. Deleting a list deletes it and its tasks from the server, and from everyone&rsquo;s Google Tasks; a task you delete is kept on the server for 30 days, so it can be undone, then deleted. Leaving a list, or being removed from it, takes away your access and deletes your Google list for it. If you delete your Google list for it yourself, the server stops updating it.</p>
-      <p>All of it is kept by Supabase, on servers in London, on our behalf. Logging out deletes the token, unless you&rsquo;re in a shared list, which the server goes on keeping up to date in your Google Tasks; leaving your shared lists and logging out deletes it, as does asking us to <a href="/support/#delete-account">delete your account</a>. A token unused for six months is deleted automatically (Google stops honouring it then anyway). The Chrome extension uses the token only for shared lists, once you allow it: Chrome keeps it logged in.</p>
+      <p><strong>Siri.</strong> If you make a key for the Siri shortcut: a fingerprint (hash) of the key, not the key itself, the list it adds to, and when it was made and last used. What you tell Siri passes through the server to Google Tasks, and isn&rsquo;t kept. You can remove a key at any time under <em>Add tasks with Siri</em> in the account menu, which stops the shortcut working. In the iPhone app, Siri gets a key of its own when you log in, kept on your phone, and removed when you log out.</p>
+      <p>All of it is kept by Supabase, on servers in London, on our behalf. Logging out deletes the token, unless you&rsquo;re in a shared list, which the server goes on keeping up to date in your Google Tasks, or have a Siri key; leaving your shared lists, removing your Siri keys and logging out deletes it, as does asking us to <a href="/support/#delete-account">delete your account</a>. A token unused for six months is deleted automatically (Google stops honouring it then anyway). The Chrome extension uses the token only for shared lists, once you allow it: Chrome keeps it logged in.</p>
 
       <h2>What&rsquo;s kept in your browser</h2>
       <ul class="plain">
@@ -61,6 +62,7 @@
         <li><strong>The people in your shared lists.</strong> When you make or join a shared list, its people see that list and its tasks, and your name, email address and picture. You choose who they are. Nothing from your other lists is shown to them.</li>
         <li><strong>Supabase</strong>, which runs our server and database in London. It keeps the information described above, and passes on each change to a shared list, on our behalf and only on our instructions, as our data processor (<a href="https://supabase.com/privacy">Supabase&rsquo;s privacy policy</a>).</li>
         <li><strong>Google</strong> itself, as your tasks are kept in Google Tasks: the changes you make are sent there.</li>
+        <li><strong>Apple</strong>, only if you use Siri, and only what you say to it: Siri and Shortcuts turn it into text, as <a href="https://www.apple.com/legal/privacy/">Apple&rsquo;s privacy policy</a> describes, before the shortcut sends it to us. We send Apple nothing.</li>
         <li><strong>If the law requires it,</strong> such as a court order. We would disclose only what it requires.</li>
       </ul>
       <p>The website is hosted by GitHub Pages and uses Google&rsquo;s sign-in, so they may record visits as their own policies describe: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> and <a href="https://policies.google.com/privacy">Google</a>. Your tasks don&rsquo;t pass through GitHub. The phone apps come from Apple&rsquo;s App Store and Google Play, which record downloads under their own policies; the app sends them nothing about your tasks.</p>
@@ -71,13 +73,13 @@
         <li><strong>Sign-in tokens encrypted.</strong> Google&rsquo;s sign-in token is encrypted (AES-GCM) before it&rsquo;s stored, with a key kept apart from the database, so the database alone can&rsquo;t be used to reach your Google Tasks. It never leaves our server: your browser is only given the hour-long key.</li>
         <li><strong>Encrypted on disk.</strong> Supabase encrypts the database where it&rsquo;s stored (AES-256).</li>
         <li><strong>Only for you.</strong> The database&rsquo;s rules let each signed-in person reach only their own account and the shared lists they&rsquo;re in. No browser can read the sign-in tokens at all, and a shared list&rsquo;s changes are only passed on to the people in it.</li>
-        <li><strong>Only what&rsquo;s needed.</strong> The server keeps only tokens limited to Tab &amp; Tick&rsquo;s own permissions, opens only your shared lists in Google Tasks, and deletes what it no longer needs: tokens unused for six months, and deleted tasks after 30 days.</li>
+        <li><strong>Only what&rsquo;s needed.</strong> The server keeps only tokens limited to Tab &amp; Tick&rsquo;s own permissions, opens only your shared lists in Google Tasks (and for Siri, only adds the task you said), keeps Siri keys only as a fingerprint, and deletes what it no longer needs: tokens unused for six months, and deleted tasks after 30 days.</li>
         <li><strong>Few hands.</strong> Only STARTBOOK LTD can run the server or change its rules.</li>
         <li><strong>If something went wrong</strong> and your data were exposed, we would tell you, and the Information Commissioner&rsquo;s Office, as UK law requires.</li>
       </ul>
 
       <h2>Stopping access</h2>
-      <p>Logging out of an account deletes its sign-in token from our server, unless you&rsquo;re in a shared list (see above). You can also remove Tab &amp; Tick&rsquo;s access at any time in your <a href="https://myaccount.google.com/connections">Google Account</a>, which stops the server reaching your Google Tasks at once. Your tasks stay in Google Tasks. Shared lists stay on our server until whoever made them deletes them.</p>
+      <p>Logging out of an account deletes its sign-in token from our server, unless you&rsquo;re in a shared list or have a Siri key (see above). You can also remove Tab &amp; Tick&rsquo;s access at any time in your <a href="https://myaccount.google.com/connections">Google Account</a>, which stops the server reaching your Google Tasks at once. Your tasks stay in Google Tasks. Shared lists stay on our server until whoever made them deletes them.</p>
       <p>You can ask us for a copy of what our server keeps about you, or to delete it all, by writing to the address below (<a href="/support/#delete-account">how to delete your account</a>). Under UK data protection law you can also complain to the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner&rsquo;s Office</a>.</p>
 
       <h2>Google&rsquo;s rules</h2>
@@ -85,7 +87,7 @@
 
       <h2>Questions</h2>
       <p>Write to <a href="mailto:support@tabandtick.com">support@tabandtick.com</a>, or by post to STARTBOOK LTD, 124 City Road, London EC1V 2NX. If this policy changes, the new version will be posted here.</p>
-      <p>Last updated 1 December 2026.</p>
+      <p>Last updated 2 December 2026.</p>
     </main>
 
     <footer>

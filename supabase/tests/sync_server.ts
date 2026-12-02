@@ -11,9 +11,11 @@
 //   POST /permission { name, ok } whether the server has that person's permission
 //   POST /google { name, method, path, body }  a change made in Google's own apps
 //   GET  /view?name=&title=       that person's Google list of that name, as fake.view() has it
+//   POST /voice { text, today }   Siri's function (functions/voice), with Bearer <key>
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { FakeGoogle } from './fake_google.ts';
 import { type Deps, syncDue, syncMine } from '../functions/_shared/copies.ts';
+import { voiceRequest } from '../functions/_shared/voice.ts';
 
 const status = JSON.parse(new TextDecoder().decode((await new Deno.Command('supabase', { args: ['status', '-o', 'json'], stderr: 'null' }).output()).stdout));
 const db = createClient(status.API_URL, status.SECRET_KEY || status.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
@@ -48,6 +50,12 @@ const server = Deno.serve({ port: 0, hostname: '127.0.0.1', onListen: ({ port })
     const { list, user } = await req.json();
     const outcome = await syncMine(d, list, user);
     return outcome ? json(200, { state: outcome.state, tasklist: outcome.tasklist }) : json(404, { error: 'not_in_list' });
+  }
+  if (url.pathname === '/voice') {
+    const key = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    const body = await req.json().catch(() => ({}));
+    const answer = await voiceRequest(db, { google: fake.google, token: d.token, wake: (lists) => syncDue(d, lists), later: (work) => { Promise.resolve(work).catch(() => {}); } }, key, body);
+    return new Response(answer.text, { status: answer.status, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   if (url.pathname === '/permission') {
     const { name, ok } = await req.json();

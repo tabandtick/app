@@ -186,4 +186,34 @@ reset role;
 select pg_temp.check((select count(*) from public.google_copies_to_remove where tasklist = 'gl-alex-2') = 1, 'deleting the list deletes the owner''s Google list');
 select pg_temp.check((select count(*) from public.google_copies where list_id = (select id from g)) = 0, 'and its copies');
 
+-- ---- Siri keys (see …_voice_keys.sql): made only for someone whose Google sign-in the
+-- server keeps, seen and removed only by their owner, and their hashes by nobody
+reset role;
+select pg_temp.be('sam');
+select pg_temp.refused($$select public.make_voice_key('gl-sam')$$, 'no key without a Google sign-in to add tasks with');
+reset role;
+insert into public.google_tokens (google_sub, refresh_token) values ('g-sam', 'sealed');
+select pg_temp.be('sam');
+select pg_temp.check((public.make_voice_key('gl-sam', 'iPhone app') ->> 'key') ~ '^tt_[0-9a-f]{48}$', 'Sam makes a key, given once');
+select pg_temp.check((select count(*) from public.voice_keys) = 1 and (select tasklist || ' ' || label from public.voice_keys) = 'gl-sam iPhone app', 'Sam sees it, the list it adds to, and where it''s used');
+select pg_temp.refused($$select hash from public.voice_keys$$, 'but not its hash');
+update public.voice_keys set tasklist = 'gl-sam-2' where id is not null;
+select pg_temp.check((select tasklist from public.voice_keys) = 'gl-sam-2', 'Sam changes the list it adds to');
+select pg_temp.refused($$update public.voice_keys set hash = 'x' where id is not null$$, 'but not its hash');
+select pg_temp.refused($$insert into public.voice_keys (user_id, hash) values ('a0000000-0000-0000-0000-000000000002', 'x')$$, 'nor makes one any other way');
+reset role;
+select pg_temp.check((select hash from public.voice_keys where user_id = 'a0000000-0000-0000-0000-000000000002') ~ '^[0-9a-f]{64}$', 'only its hash is kept');
+select pg_temp.be('eve');
+select pg_temp.check((select count(*) from public.voice_keys) = 0, 'Eve can''t see Sam''s key');
+select pg_temp.refused($$update public.voice_keys set tasklist = 'eve' where id is not null$$, 'nor change it');
+select pg_temp.refused($$delete from public.voice_keys where id is not null$$, 'nor remove it');
+reset role;
+select set_config('role', 'anon', true);
+select pg_temp.refused($$select public.make_voice_key(null)$$, 'nobody not signed in makes a key');
+reset role;
+select pg_temp.be('sam');
+delete from public.voice_keys where id is not null;
+select pg_temp.check((select count(*) from public.voice_keys) = 0, 'Sam removes it');
+reset role;
+
 rollback;

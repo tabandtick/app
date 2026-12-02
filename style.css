@@ -650,8 +650,101 @@ ul.list li:has(> .face.editor):not(.selected, .picked) {
   box-shadow: 0 1px 3px var(--shadow);
 }
 
-#share {
+#share,
+#siri {
   width: min(440px, calc(100vw - 32px));
+}
+
+/* Siri: making a key for the shortcut */
+.siri-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.siri-steps li {
+  margin-bottom: 10px;
+}
+
+.siri-steps li > span:first-child {
+  margin-right: 6px;
+}
+
+.siri-steps .make,
+.siri-note button,
+.siri-keys button {
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.siri-steps .key-made {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+
+.siri-steps .key-made[hidden] {
+  display: none;
+}
+
+.siri-steps code {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.siri-steps .copy {
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.siri-steps .once {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.siri-list {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.siri-list select {
+  max-width: 100%;
+  margin: 0 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+.siri-note {
+  font-size: 13px;
+}
+
+.siri-keys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.siri-keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
 }
 
 /* Whether the shared list is in your Google Tasks */

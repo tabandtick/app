@@ -203,7 +203,8 @@ function extensionAuth() {
 // asks the app, by message, for what only an app can do; the app answers by calling
 // tabandtickApp.answer(id, value). The app also tells the page, by calling
 // tabandtickApp.tell(message), of what's come to it: { type: 'share', text, url, title }
-// for something shared to Tab & Tick from another app. It waits until the page says
+// for something shared to Tab & Tick from another app, and { type: 'needSiriKey' } if
+// it has no key for Siri (see giveAppSiriKey in tasks.js). It waits until the page says
 // it's ready (its lists are shown) to tell it.
 var inApp = (function() {
   var app = window.tabandtickApp;
@@ -216,11 +217,13 @@ var inApp = (function() {
   };
   app.tell = function(message) {
     if (message && message.type === 'share' && window.addFromShare) addFromShare(message);
+    if (message && message.type === 'needSiriKey' && window.giveAppSiriKey) giveAppSiriKey();
   };
   document.documentElement.classList.add('in-app');
   return {
     platform: app.platform,
     ready: function() { app.post({ type: 'ready' }); },
+    giveSiriKey: function(key) { app.post({ type: 'siriKey', key: key }); }, // null to forget it
     // Opens a page in the phone's browser, made for signing in, until it goes to
     // tabandtick://...: done(that address), or done(null) if it was closed
     signIn: function(url, done) {

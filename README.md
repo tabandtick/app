@@ -73,6 +73,11 @@ they're signed in to Google in Chrome. For shared lists, it gets its own session
 Tab & Tick's server from Google's page, quietly, and gives the server permission to keep
 them in your Google Tasks when you click **Allow**.
 
+**Siri:** "Hey Siri, add a task" on an iPhone, iPad or Mac runs a shortcut (`siri/`), which
+asks what, and adds it to your Google Tasks through Tab & Tick's server: "Milk to Shopping"
+names a list, and a date at the end is read as when typed. **Add tasks with Siri** in the
+account menu makes the key it needs, and chooses the list it adds to otherwise.
+
 **?** or **Cmd/Ctrl+/** shows all the keyboard shortcuts, as does the account menu.
 
 **Cmd/Ctrl+Z** undoes completing, moving, indenting and splitting, and deleting and
@@ -95,6 +100,7 @@ to delete anything once that time is up, or when the page closes.
 | --- | --- |
 | `index.html`, `style.css` | The page. On the website it starts as Tab & Tick's home page (`#home`) until you log in |
 | `site.css`, `privacy/`, `terms/`, `support/`, `img/` | The website's own pages, and the home page's styles and video; not in the extension |
+| `siri/` | The Siri shortcut, and how to set it up. `tools/make-shortcut.py` makes and signs the shortcut, on a Mac signed in to iCloud; its signature lasts until December 2027, so make it again before then |
 | `auth.js` | Signing in, as a website or as an extension |
 | `tasks.js` | Lists, tasks, and everything that talks to Google Tasks |
 | `sw.js` | Keeps the website's own files, so it opens offline |
@@ -125,6 +131,7 @@ After changing a file, press reload on `chrome://extensions`.
     node tests/app.test.mjs
     node tests/shared.test.mjs
     deno test -A supabase/tests/copies.test.ts
+    deno test -A supabase/tests/voice.test.ts
 
 The first two run the app in headless Chrome (Node 22 or later), pressing keys and
 clicking as a person would. The first is against a small fake of Google Tasks that
@@ -186,6 +193,10 @@ shows at once, ahead of the sync. Only the list's people may use it
 (`…_live_channels.sql`). Each page also says there whether it has the list open, and
 which task it's typing in, when that changes and every 20 seconds. (Realtime's own
 presence allows each page only 5 changes in 30 seconds, then closes the channel.)
+
+For Siri, the function `voice` takes what was said, with a key made in Tab & Tick
+(`make_voice_key`; only its hash is kept), and adds it to that person's Google Tasks with
+their kept token, waking the sync if it's a shared list (`supabase/functions/_shared/voice.ts`).
 
     supabase db push --remote                 # the tables, in supabase/migrations
     supabase functions deploy google-copies   # each function in supabase/functions

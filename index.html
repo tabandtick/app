@@ -127,6 +127,7 @@
           <button type="button" id="add-account" class="switch-only" role="menuitem"><svg class="icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="7" r="3.2" fill="currentColor"/><path d="M2 16.5c.6-3.1 3-4.8 6-4.8s5.4 1.7 6 4.8z" fill="currentColor"/><path d="M15.5 5.5v6M12.5 8.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Add another account</button>
           <div class="divider switch-only" role="separator"></div>
           <button type="button" id="shortcuts-button" role="menuitem">Keyboard shortcuts</button>
+          <button type="button" id="siri-button" role="menuitem">Add tasks with Siri</button>
           <a role="menuitem" href="https://tabandtick.com/support/" target="_blank" rel="noopener">Help and support</a>
           <a role="menuitem" href="https://chromewebstore.google.com/detail/tab-tick/amidicalcieolbecimlogomhnokopigp/reviews" target="_blank" rel="noopener">Rate Tab &amp; Tick</a>
           <div class="divider" role="separator"></div>
@@ -232,6 +233,23 @@
           <button type="button" class="close">Done</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="siri" aria-labelledby="siri-title">
+      <h2 id="siri-title">Add tasks with Siri</h2>
+      <p>On your iPhone, iPad or Mac, say “Hey Siri, add a task”, then what to add: “Milk to Shopping”, or “Dentist tomorrow”.</p>
+      <ol class="siri-steps">
+        <li>
+          <span>Make a key for the shortcut.</span>
+          <button type="button" class="make">Make a key</button>
+          <span class="key-made" hidden><code class="key"></code><button type="button" class="copy">Copy</button><span class="once">It’s shown only now.</span></span>
+        </li>
+        <li><span>On that iPhone, iPad or Mac, <a href="https://tabandtick.com/siri/" target="_blank" rel="noopener">get the shortcut</a>, and paste the key when it asks.</span></li>
+      </ol>
+      <label class="siri-list">Tasks go to <select aria-label="The list tasks go to"></select> unless you name a list.</label>
+      <p class="siri-note" role="status" hidden><span></span> <button type="button" class="link"></button></p>
+      <ul class="siri-keys" aria-label="Your keys"></ul>
+      <div class="buttons"><button type="button" class="close">Done</button></div>
     </dialog>
 
     <dialog id="shortcuts" aria-labelledby="shortcuts-title">

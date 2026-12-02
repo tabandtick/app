@@ -915,6 +915,7 @@ $(document).ready(function() {
 		}
 	});
 	$('#shortcuts-button').click(showShortcuts);
+	$('#siri-button').click(showSiri);
 	document.addEventListener('keydown', function(event) {
 		var typing = $(event.target).is('input:not([type=checkbox]), textarea, [contenteditable]');
 		var slash = event.key === '/' && (mac ? event.metaKey : event.ctrlKey);
