@@ -1195,6 +1195,13 @@ check('once its hour is up, it renews without asking', [await js('renewed'), awa
 await js(`flows = []; googleSession = false; auth.expired(function(ok) { window.renewed2 = ok; }); true`);
 await wait(200);
 check('...unless that account is no longer signed in to Google in Chrome', [await js('renewed2'), await js('flows')], [false, ['none work@example.com']]);
+await js(`flows = []; auth.silent(function(ok) { window.silentWork = ok; }); true`);
+await wait(200);
+check('...when a new tab can’t sign it in quietly, it doesn’t open Google’s page, so it shows Log in', [await js('silentWork'), await js('flows')], [false, ['none work@example.com']]);
+await js(`flows = []; auth.login(function(ok) { window.loginWork = ok; }); true`);
+await wait(200);
+check('...where Log in opens Google’s page for it', [await js('loginWork'), await js('flows'), await js('auth.token()')],
+  [true, ['none work@example.com', 'ask work@example.com'], 'token-work@example.com']);
 await js(`googleSession = true; switchAccount('main@example.com'); true`);
 await wait(400);
 await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fakeChrome.result.identifier });
