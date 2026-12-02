@@ -24,7 +24,12 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       "expo-web-browser",
@@ -44,6 +49,28 @@
       ],
       "expo-secure-store",
       "./plugins/withSiri"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "TabTickShare",
+                  "bundleIdentifier": "com.tabandtick.app.share-extension",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.tabandtick.app"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "50625c42-5489-4bde-835d-75d5a517e610"
+      }
+    }
   }
 }

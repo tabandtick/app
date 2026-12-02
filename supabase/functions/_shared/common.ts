@@ -1,7 +1,7 @@
 // Shared by Tab & Tick's sign-in functions: which sites may call them, encrypting
 // refresh tokens, talking to Google, and finding who's calling.
 import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2.49.4';
-import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5.9.6';
+import { createRemoteJWKSet, errors, jwtVerify } from 'npm:jose@5.9.6';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
@@ -111,7 +111,12 @@ export function whoIs(idToken: string): { sub: string; email: string } {
 
 // The Supabase user's ID from their session, checked here against the project's
 // public signing key, without asking Supabase. Only the ID (sub) is trusted: the
-// session's user_metadata can be changed by its owner.
+// session's user_metadata can be changed by its owner. null if the session isn't
+// good (expired, not signed by the project, not a session); if the key couldn't be
+// fetched to check it, that's an error, not a reason to sign anyone out.
+const NOT_GOOD = new Set(['ERR_JWT_EXPIRED', 'ERR_JWT_CLAIM_VALIDATION_FAILED', 'ERR_JWT_INVALID', 'ERR_JWS_INVALID',
+  'ERR_JWS_SIGNATURE_VERIFICATION_FAILED', 'ERR_JWKS_NO_MATCHING_KEY', 'ERR_JWKS_MULTIPLE_MATCHING_KEYS',
+  'ERR_JOSE_ALG_NOT_ALLOWED', 'ERR_JOSE_NOT_SUPPORTED']);
 let keys: ReturnType<typeof createRemoteJWKSet> | null = null;
 export async function sessionUserId(req: Request): Promise<string | null> {
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -121,8 +126,9 @@ export async function sessionUserId(req: Request): Promise<string | null> {
     keys = keys || createRemoteJWKSet(new URL(url + '/auth/v1/.well-known/jwks.json'));
     const { payload } = await jwtVerify(jwt, keys, { issuer: url + '/auth/v1', audience: 'authenticated' });
     return typeof payload.sub === 'string' ? payload.sub : null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof errors.JOSEError && NOT_GOOD.has(error.code)) return null;
+    throw error;
   }
 }
 
@@ -131,6 +137,8 @@ export async function caller(req: Request, db: SupabaseClient): Promise<{ user: 
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   if (!jwt) return null;
   const { data, error } = await db.auth.getUser(jwt);
+  // Refused (4xx): not signed in. Not answered (no connection, 5xx): an error
+  if (error && !(error.status && error.status >= 400 && error.status < 500)) throw error;
   if (error || !data.user) return null;
   const identity = (data.user.identities || []).find((i) => i.provider === 'google');
   const sub = identity && (identity.identity_data?.sub || identity.id);

@@ -238,11 +238,20 @@ function isHidden(id) {
   return $.inArray(id, hiddenLists()) >= 0;
 }
 
+// Your Google Tasks lists. Google returns at most 100 at a time.
+function fetchLists(done, failed, before, pageToken) {
+  send('GET', 'users/@me/lists?maxResults=100' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''), null, function(result) {
+    var all = (before || []).concat((result && result.items) || []);
+    if (result && result.nextPageToken) return fetchLists(done, failed, all, result.nextPageToken);
+    done(all);
+  }, failed);
+}
+
 function start() {
-  send('GET', 'users/@me/lists?maxResults=100', null, function(result) {
+  fetchLists(function(googleLists) {
     if (tasksLoaded) return; // a late silent sign-in must not show them twice
     tasksLoaded = true;
-    lists = (result && result.items) || [];
+    lists = googleLists;
     showStatus('');
     $('body').addClass('signed-in').toggleClass('can-share', !!auth.canShare).toggleClass('can-switch', !!auth.canSwitch);
     showAccounts();
@@ -821,9 +830,9 @@ function showOpened(list) {
 function refreshAll() {
   if (!tasksLoaded || !signedIn()) return;
   var started = session;
-  send('GET', 'users/@me/lists?maxResults=100', null, function(result) {
+  fetchLists(function(googleLists) {
     if (started !== session) return;
-    var fresh = withShared((result && result.items) || []);
+    var fresh = withShared(googleLists);
     var same = fresh.length === lists.length && fresh.every(function(list, i) { return list.id === lists[i].id && list.title === lists[i].title; });
     if (!same) {
       lists = fresh;

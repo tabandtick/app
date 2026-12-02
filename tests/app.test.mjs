@@ -714,7 +714,8 @@ check('...and Cmd+Z reopens them all', (await s()).order.split(' ').sort().join(
 await js(`$('#message').hide(); undoStack = []; finishRemovals();
   tasksLoaded = true; auth.token = function() { return 'test'; }; $('#cards .list-title').first().val('Test');
   window.answerGet = function(path) {
-    if (path.indexOf('users/@me/lists') === 0) return { items: [{ id: 'L1', title: 'Test, renamed elsewhere' }, { id: 'L2', title: 'Other' }] };
+    if (path.indexOf('users/@me/lists?') === 0) return path.indexOf('pageToken=p2') > 0 ? { items: [{ id: 'L2', title: 'Other' }] } // over 100: the next page
+      : { items: [{ id: 'L1', title: 'Test, renamed elsewhere' }], nextPageToken: 'p2' };
     if (path.indexOf('lists/L1/tasks') === 0 && path.indexOf('showCompleted=false') > 0) return { items: [
       { id: 'k1', title: 'Alpha, changed elsewhere', position: '1' }, { id: 'k2', title: 'Bravo', position: '2' }] };
     if (path.indexOf('lists/L2/tasks') === 0) return { items: [] };
@@ -723,7 +724,7 @@ await js(`$('#message').hide(); undoStack = []; finishRemovals();
 await wait(3300);
 await js(`window.dispatchEvent(new Event('focus')); true`);
 await wait(800);
-check('coming back reloads the lists and their tasks', [await js(`$('#cards .list-title').map(function() { return this.value; }).get()`), (await s()).order],
+check('coming back reloads the lists, every page of them, and their tasks', [await js(`$('#cards .list-title').map(function() { return this.value; }).get()`), (await s()).order],
   [['Test, renamed elsewhere', 'Other'], 'Alpha, changed elsewhere Bravo']);
 await js(`window.answerGet = null; true`);
 
@@ -1034,6 +1035,24 @@ check('cloud.js: signs in with the code, keeps a session, renews, syncs a shared
   });
 })()`), ['g1', 'kim@example.com', true, true, 'g2', 'T1', false,
   ['google-sign-in key {"code":"code-9"}', 'google-token session {}', 'google-copies session {"list":"L1"}', 'google-sign-out session {"forget":false}']]);
+check('cloud.js: if the server doesn’t answer, it asks once more and keeps the session; only “signed out” forgets it', await js(`(function() {
+  var answers = [];
+  window.fetch = function(url) {
+    var name = String(url).split('/functions/v1/')[1];
+    var payload = btoa(JSON.stringify({ email: 'kim@example.com', sub: '42' })).replace(/=+$/, '');
+    var a = name === 'google-sign-in' ? [200, { access_token: 'g1', expires_in: 3600, id_token: 'h.' + payload + '.sig' }] : answers.shift();
+    return a ? Promise.resolve(new Response(JSON.stringify(a[1]), { status: a[0] })) : Promise.reject(new TypeError('offline'));
+  };
+  function token() { return new Promise(function(resolve) { cloud.token('kim@example.com', function(fresh, reason) { resolve([fresh ? fresh.access_token : reason, cloud.has('kim@example.com'), answers.length]); }); }); }
+  return new Promise(function(resolve) { cloud.signIn('code-10', function() { resolve(); }); }).then(function() {
+    var out = [];
+    answers = [[503, { error: 'server' }], [200, { access_token: 'g3', expires_in: 3600 }]];
+    return token().then(function(r) { out.push(r); answers = [[500, { error: 'server' }], [500, { error: 'server' }]]; return token(); })
+      .then(function(r) { out.push(r); answers = []; return token(); })
+      .then(function(r) { out.push(r); answers = [[401, { error: 'signed_out' }]]; return token(); })
+      .then(function(r) { out.push(r); return out; });
+  });
+})()`), [['g3', true, 0], ['error 500', true, 0], ['no connection', true, 0], ['signed_out', false, 0]]);
 
 // ---- More than one Google account. A fake Google: its window gives the account asked
 // for, or, when choosing, the one the test says; each account has its own lists. A fake
@@ -1055,7 +1074,8 @@ await js(`window.windows = 0; window.choose = ''; window.sessions = {}; window.r
   cloud.signIn = function(code, done) { var who = code.slice(5); sessions[who] = true; done({ access_token: 'token-' + who, expires_in: 3600, scope: '' }, who); };
   cloud.has = function(email) { return !!sessions[email]; };
   cloud.token = function(email, done) { renewals++; done(sessions[email] ? { access_token: 'token-' + email, expires_in: 3600, scope: '' } : null, 'signed_out'); };
-  cloud.signOut = function(email) { delete sessions[email]; };
+  window.signOuts = [];
+  cloud.signOut = function(email, forget) { signOuts.push(email + (forget ? ' (forget)' : '')); delete sessions[email]; };
   var realFetch = window.fetch;
   window.fetch = function(url, options) {
     if (String(url).indexOf('userinfo') < 0) return realFetch.apply(this, arguments);
@@ -1106,6 +1126,7 @@ check('logging out of one goes to the other', await accountsNow(), { lists: 'ale
 await js(`logOut(); true`);
 await wait(300);
 check('logging out ends the cloud sessions too', await js(`Object.keys(sessions)`), []);
+check('...telling the server once each, without forgetting, so shared lists stay in sync', await js('signOuts'), ['sam@example.com', 'alex@example.com']);
 check('logging out of the last shows the home page again', [await homeNow(), await js(`loggedOut()`), await js(`accounts().length`)], [[true, false, true], true, 0]);
 
 // ---- The home page from the start: the page decides before it's drawn, from whether
@@ -1206,6 +1227,13 @@ check('once its hour is up, it renews without asking', [await js('renewed'), awa
 await js(`flows = []; googleSession = false; auth.expired(function(ok) { window.renewed2 = ok; }); true`);
 await wait(200);
 check('...unless that account is no longer signed in to Google in Chrome', [await js('renewed2'), await js('flows')], [false, ['none work@example.com']]);
+await js(`flows = []; auth.silent(function(ok) { window.silentWork = ok; }); true`);
+await wait(200);
+check('...when a new tab can’t sign it in quietly, it doesn’t open Google’s page, so it shows Log in', [await js('silentWork'), await js('flows')], [false, ['none work@example.com']]);
+await js(`flows = []; auth.login(function(ok) { window.loginWork = ok; }); true`);
+await wait(200);
+check('...where Log in opens Google’s page for it', [await js('loginWork'), await js('flows'), await js('auth.token()')],
+  [true, ['none work@example.com', 'ask work@example.com'], 'token-work@example.com']);
 await js(`googleSession = true; switchAccount('main@example.com'); true`);
 await wait(400);
 await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fakeChrome.result.identifier });

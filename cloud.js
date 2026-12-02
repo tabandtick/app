@@ -75,16 +75,7 @@ var cloud = (function() {
       });
     },
 
-    token: function(email, done) {
-      session(email, function(s) {
-        if (!s) return done(null, 'signed_out');
-        call('google-token', {}, s.access_token, function(status, answer) {
-          if (status === 200 && answer.access_token) return done(answer);
-          if (status === 401) forget(email);
-          done(null, status === 401 ? 'signed_out' : status ? 'error ' + status : 'no connection');
-        });
-      });
-    },
+    token: function(email, done) { renew(email, done, true); },
 
     db: client,
 
@@ -123,6 +114,20 @@ var cloud = (function() {
       });
     }
   };
+
+  // A fresh Google token from the server. Only a 401 means you're signed out; if the
+  // server didn't answer, it's asked once more, a moment later, and the session is kept.
+  function renew(email, done, again) {
+    session(email, function(s) {
+      if (!s) return done(null, 'signed_out');
+      call('google-token', {}, s.access_token, function(status, answer) {
+        if (status === 200 && answer.access_token) return done(answer);
+        if (status === 401) forget(email);
+        if (again && (status === 0 || status >= 500)) return setTimeout(function() { renew(email, done, false); }, 1500);
+        done(null, status === 401 ? 'signed_out' : status ? 'error ' + status : 'no connection');
+      });
+    });
+  }
 
   function forget(email) {
     var c = clients[email];

@@ -118,7 +118,9 @@ function extensionAuth() {
     stored('tabandtick-tokens', tokens);
   }
 
-  function use(email, done) {
+  // quiet: never show Google's page (a new tab opening), so if Google can't answer
+  // without it, done(false) shows Log in
+  function use(email, done, quiet) {
     hint = email;
     if (!email || email === mainEmail) { // Chrome's
       using = '';
@@ -133,13 +135,13 @@ function extensionAuth() {
       return done(true);
     }
     webToken(email, false, function(ok, reason) {
-      if (ok) return done(true);
+      if (ok || quiet) return done(ok, reason);
       webToken(email, true, done); // Google needs to ask
     });
   }
 
   return {
-    silent: function(done) { using ? use(using, done) : chromeToken(false, done); },
+    silent: function(done) { using ? use(using, done, true) : chromeToken(false, done); },
     login: function(done) { use(using || mainEmail, function(ok, reason) { if (ok || using) return done(ok, reason); chromeToken(true, done); }); },
     expired: function(done) {
       if (!using) return dropChromeToken(function() { chromeToken(false, done); });
@@ -176,8 +178,9 @@ function extensionAuth() {
         done(ok, reason);
       }, true);
     },
+    // After logout(), which signed it out of the server: forget it in this browser too
     forget: function(email) {
-      if (window.cloud) cloud.signOut(email, true);
+      if (window.cloud && email !== hint) cloud.signOut(email); // logout() signed out another
       delete tokens[email];
       stored('tabandtick-tokens', tokens);
       if (email === mainEmail) {
@@ -421,8 +424,9 @@ function webAuth() {
       keep(null);
       login(done, true, false, true);
     },
+    // After logout(), which signed it out of the server: forget it in this browser too
     forget: function(email) {
-      cloud.signOut(email, true);
+      if (email !== hint) cloud.signOut(email); // logout() signed out another
       delete tokens[email];
       keepTokens();
     },

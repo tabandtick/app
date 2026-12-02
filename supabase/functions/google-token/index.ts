@@ -2,6 +2,7 @@
 // token, so the website never has to open Google's window again.
 // POST, with the Supabase session as Authorization  →  { access_token, expires_in, scope }
 // 401 { error: 'signed_out' } if there's no session or Google no longer honours it.
+// Anything else (the server or Google not answering) is a 5xx, which keeps the session.
 import { admin, caller, cors, extraScopes, google, later, open, reply, sessionUserId } from '../_shared/common.ts';
 
 Deno.serve(async (req) => {
