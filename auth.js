@@ -176,8 +176,9 @@ function extensionAuth() {
         done(ok, reason);
       }, true);
     },
+    // After logout(), which signed it out of the server: forget it in this browser too
     forget: function(email) {
-      if (window.cloud) cloud.signOut(email, true);
+      if (window.cloud && email !== hint) cloud.signOut(email); // logout() signed out another
       delete tokens[email];
       stored('tabandtick-tokens', tokens);
       if (email === mainEmail) {
@@ -418,8 +419,9 @@ function webAuth() {
       keep(null);
       login(done, true, false, true);
     },
+    // After logout(), which signed it out of the server: forget it in this browser too
     forget: function(email) {
-      cloud.signOut(email, true);
+      if (email !== hint) cloud.signOut(email); // logout() signed out another
       delete tokens[email];
       keepTokens();
     },

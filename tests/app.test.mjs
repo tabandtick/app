@@ -1044,7 +1044,8 @@ await js(`window.windows = 0; window.choose = ''; window.sessions = {}; window.r
   cloud.signIn = function(code, done) { var who = code.slice(5); sessions[who] = true; done({ access_token: 'token-' + who, expires_in: 3600, scope: '' }, who); };
   cloud.has = function(email) { return !!sessions[email]; };
   cloud.token = function(email, done) { renewals++; done(sessions[email] ? { access_token: 'token-' + email, expires_in: 3600, scope: '' } : null, 'signed_out'); };
-  cloud.signOut = function(email) { delete sessions[email]; };
+  window.signOuts = [];
+  cloud.signOut = function(email, forget) { signOuts.push(email + (forget ? ' (forget)' : '')); delete sessions[email]; };
   var realFetch = window.fetch;
   window.fetch = function(url, options) {
     if (String(url).indexOf('userinfo') < 0) return realFetch.apply(this, arguments);
@@ -1095,6 +1096,7 @@ check('logging out of one goes to the other', await accountsNow(), { lists: 'ale
 await js(`logOut(); true`);
 await wait(300);
 check('logging out ends the cloud sessions too', await js(`Object.keys(sessions)`), []);
+check('...telling the server once each, without forgetting, so shared lists stay in sync', await js('signOuts'), ['sam@example.com', 'alex@example.com']);
 check('logging out of the last shows the home page again', [await homeNow(), await js(`loggedOut()`), await js(`accounts().length`)], [[true, false, true], true, 0]);
 
 // ---- The home page from the start: the page decides before it's drawn, from whether
