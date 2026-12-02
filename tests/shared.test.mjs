@@ -40,8 +40,11 @@ for (const [name, full] of Object.entries(PEOPLE)) {
 }
 
 // ---- Google Tasks in memory, and the sync, as the server runs it
+// Stopped however the test ends: Ctrl-C, SIGTERM or SIGHUP exit, which runs the 'exit'
+// handler (chrome.mjs adds Chrome's later)
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1));
 const deno = spawn('deno', ['run', '-A', join(app, 'supabase/tests/sync_server.ts')], { cwd: app, stdio: ['ignore', 'pipe', 'inherit'] });
-process.on('exit', () => deno.kill());
+process.on('exit', () => deno.kill('SIGKILL'));
 const SYNC = await new Promise((resolve, reject) => {
   let out = '';
   deno.on('error', () => reject(new Error('Deno is needed: see deno.com')));
