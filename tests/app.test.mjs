@@ -851,12 +851,23 @@ check('dates at the end of a title are read, from Thursday 26 November 2026', aw
     'Sunday roast', 'Pay 30 feb',
     // as said to Siri
     'Birthday on the 5th of December', 'Party December the 24th', 'Taxes the 31st of January', 'Pay rent this Friday',
-    'Book holiday in two weeks', 'Call back in a day', 'Remember the 30th of February'].map(function(t) { var f = typedDate(t, now); return f ? f.title + ' | ' + f.due : '-'; });
+    'Book holiday in two weeks', 'Call back in a day', 'Remember the 30th of February',
+    // words that only start like a month, or are a day's short name too, aren't dates
+    'Buy 4 marbles', 'Buy 2 decks', 'Read 3 novels', 'Order 4 mayo', 'Enjoy the sun', 'Football sat',
+    // ...though the short names are, after on, by, due, this or next
+    'Football on sat', 'Party this sun', 'Exam 3 sept', 'Birthday 5 dec.',
+    // 29 February is in the next year that has one
+    'Birthday 29 feb', 'Leap day 29/2'].map(function(t) { var f = typedDate(t, now); return f ? f.title + ' | ' + f.due : '-'; });
 })()`), ['Pay rent | 2026-11-27', 'Pay rent | 2026-12-04', 'Dentist | 2026-11-27', 'Gym | 2026-11-26', 'Call Mum | 2026-12-03',
   'Birthday | 2026-12-05', 'Birthday | 2026-12-05', 'Taxes | 2027-01-31', 'Book holiday | 2026-12-10', 'Plan | 2026-11-30',
   '-', '-', '-', '-',
   'Birthday | 2026-12-05', 'Party | 2026-12-24', 'Taxes | 2027-01-31', 'Pay rent | 2026-11-27',
-  'Book holiday | 2026-12-10', 'Call back | 2026-11-27', '-']);
+  'Book holiday | 2026-12-10', 'Call back | 2026-11-27', '-',
+  '-', '-', '-', '-', '-', '-',
+  'Football | 2026-11-28', 'Party | 2026-11-29', 'Exam | 2027-09-03', 'Birthday | 2026-12-05',
+  'Birthday | 2028-02-29', 'Leap day | 2028-02-29']);
+check('...and 29 February, said after it, is in four years', await js(`[typedDate('Birthday 29 feb', new Date(2028, 2, 5)).due, typedDate('Party 1 mar', new Date(2028, 2, 5)).due]`),
+  ['2032-02-29', '2029-03-01']);
 await reset([{ id: 'd1', title: 'One', position: '1' }]);
 await js(`focusRow('One')`);
 await key('Enter');
