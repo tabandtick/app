@@ -1944,13 +1944,16 @@ function typedDate(text, now) {
   var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   function after(days) { return new Date(today.getFullYear(), today.getMonth(), today.getDate() + days); }
   var weekday = '(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|rsday|urday|sday)?';
-  var month = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+  // Whole names or their short forms only: "Buy 4 marbles" or "Read 3 novels" aren't dates
+  var month = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
   var NUMBERS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   var rules = [
     [/^(?:today|tod)$/, function() { return today; }],
     [/^(?:tomorrow|tmrw|tmr|tomorow)$/, function() { return after(1); }],
     [/^next week$/, function() { return after(((8 - today.getDay()) % 7) || 7); }], // Monday
-    [new RegExp('^(next |this )?' + weekday + '$'), function(m) {
+    [new RegExp('^(next |this )?' + weekday + '$'), function(m, before) {
+      // "sun", "sat" and "wed" are words too ("Enjoy the sun"): alone, only after on, by or due
+      if (!m[1] && /^(sun|sat|wed)$/.test(m[0]) && !/^(on|by|due)$/.test(before)) return null;
       var want = WEEKDAYS.indexOf(m[2].slice(0, 3)), ahead = ((want - today.getDay() + 7) % 7) || 7;
       return after(ahead + (m[1] === 'next ' ? 7 : 0));
     }],
@@ -1962,19 +1965,23 @@ function typedDate(text, now) {
     [new RegExp('^' + month + ' (?:the )?(\\d{1,2})(?:st|nd|rd|th)?$'), function(m) { return dayOf(+m[2], m[1]); }],
     [/^(\d{1,2})\/(\d{1,2})$/, function(m) { return dayOf(+m[1], MONTHS[+m[2] - 1]); }] // day/month, as in the UK
   ];
-  // The next such day, this year or next; none if it isn't a real date
+  // The next such day, from today: this year, or the next that has it (29 February); none
+  // if it isn't a real date
   function dayOf(day, name) {
     var m = MONTHS.indexOf((name || '').slice(0, 3));
-    if (m < 0 || day < 1) return null;
-    var d = new Date(today.getFullYear(), m, day);
-    if (d.getMonth() !== m) return null;
-    return d < today ? new Date(today.getFullYear() + 1, m, day) : d;
+    if (m < 0 || day < 1 || day > 31) return null;
+    for (var year = today.getFullYear(); year <= today.getFullYear() + 8; year++) {
+      var d = new Date(year, m, day);
+      if (d.getMonth() === m && d >= today) return d;
+    }
+    return null;
   }
   var words = text.replace(/\s+$/, '').split(/\s+/);
   for (var take = Math.min(4, words.length - 1); take >= 1; take--) { // the longest ending first
     var end = words.slice(-take).join(' ').toLowerCase(), rest = words.slice(0, -take);
+    var before = (rest[rest.length - 1] || '').toLowerCase();
     for (var i = 0; i < rules.length; i++) {
-      var m = end.match(rules[i][0]), date = m && rules[i][1](m);
+      var m = end.match(rules[i][0]), date = m && rules[i][1](m, before);
       if (!date) continue;
       if (/^(on|by|due)$/i.test(rest[rest.length - 1] || '') && rest.length > 1) rest.pop();
       return { title: rest.join(' '), due: isoDay(date) };
