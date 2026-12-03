@@ -2,7 +2,9 @@
 // server adds it to your Google Tasks (supabase/functions/voice), reading a list named
 // at the end ("Milk to Shopping") and a date ("Dentist tomorrow"). Siri says what it did.
 // It uses the key the app was given when you logged in (see giveAppSiriKey in tasks.js),
-// kept in the keychain by expo-secure-store (service "tabandtick-siri", key "key").
+// kept in the keychain by expo-secure-store (service "tabandtick-siri", key "key"), in the
+// App Group's access group, which the widget also reads (widget/server.ts, targets/widget).
+// Not naming an access group here finds it in any the app has.
 // plugins/withSiri.js puts this file in the app's own target, where iOS finds it.
 import AppIntents
 import Foundation

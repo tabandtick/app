@@ -3,7 +3,7 @@
     "name": "Tab & Tick",
     "slug": "tabandtick",
     "owner": "startbook",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "tabandtick",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -11,7 +11,8 @@
     "backgroundColor": "#ffffff",
     "ios": {
       "bundleIdentifier": "com.tabandtick.app",
-      "buildNumber": "2",
+      "appleTeamId": "TA676U3VV6",
+      "buildNumber": "3",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -19,7 +20,7 @@
     },
     "android": {
       "package": "com.tabandtick.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -48,7 +49,27 @@
         }
       ],
       "expo-secure-store",
-      "./plugins/withSiri"
+      "./plugins/withSiri",
+      "@bacons/apple-targets",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "TaskList",
+              "label": "Tab & Tick list",
+              "description": "One of your lists. Tick tasks off here, or tap to open it.",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetFeatures": "reconfigurable",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {

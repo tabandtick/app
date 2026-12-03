@@ -878,10 +878,12 @@ function logOut() {
   forgetAppSiriKey(function() { settle('Log out anyway', endSession); });
 }
 
-// ---- Siri in the iPhone app: "Hey Siri, add a task in Tab & Tick" adds it through the
-// server (supabase/functions/voice) with a key of the app's own, made here when the app
-// asks for one (see inApp in auth.js) and kept by the app. Logging out removes it, so
-// that Siri stops, and the server forgets your sign-in if nothing else needs it.
+// ---- The phone app's own key. On an iPhone, "Hey Siri, add a task in Tab & Tick" adds
+// it through the server (supabase/functions/voice), and on both phones the home-screen
+// widget shows a list and ticks its tasks (supabase/functions/widget), with a key of the
+// app's own, made here when the app asks for one (see inApp in auth.js) and kept by the
+// app. Logging out removes it, so that Siri and the widget stop, and the server forgets
+// your sign-in if nothing else needs it.
 function appSiriKey() {
   return 'tabandtick-app-siri:' + currentAccount();
 }
@@ -894,10 +896,13 @@ function giveAppSiriKey() {
   if (window.cloud && cloud.ready) return cloud.ready(email, make);
   make();
   function make() {
-    shared.makeVoiceKey(null, inApp.platform === 'ios' ? 'iPhone app' : 'Phone app', function(made) {
+    var before = null; // the app's last key, if it lost it (as when an update moved where it's kept)
+    try { before = localStorage.getItem(appSiriKey()); } catch (e) { /* storage is blocked */ }
+    shared.makeVoiceKey(null, inApp.platform === 'ios' ? 'iPhone app' : 'Android app', function(made) {
       try { localStorage.setItem(appSiriKey(), made.id); } catch (e) { /* storage is blocked */ }
       inApp.giveSiriKey(made.key);
-    }, function() { /* without one, Siri says to open Tab & Tick, which asks again */ });
+      if (before && before !== made.id) shared.removeVoiceKey(before, $.noop, $.noop);
+    }, function() { /* without one, Siri and the widget say to open Tab & Tick, which asks again */ }, true);
   }
 }
 
@@ -2759,6 +2764,19 @@ function addFromShare(shared) {
   saveTask(todo);
   var list = findList(card[0].list);
   showMessage('Added “' + title + '” to ' + (list ? list.title : 'your list') + '.', null, null, 5000);
+}
+
+// The phone's home-screen widget was tapped (see inApp in auth.js): { list, add }. Shows
+// that list, on a phone as its tab, and with add, starts a new task at its top.
+function openFromWidget(asked) {
+  var id = String(asked.list || '');
+  if (!id || !findList(id)) return asked.add ? newTask(currentCard()) : undefined; // another account's, or gone
+  if (isHidden(id)) showList(id, true);
+  chooseTab(id);
+  var card = cardFor(id);
+  if (!card.length) return;
+  if (card[0].scrollIntoView) card[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (asked.add) newTask(card);
 }
 
 function newTask(card) {

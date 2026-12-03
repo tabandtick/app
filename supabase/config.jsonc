@@ -472,7 +472,8 @@
     "google-token": { "verify_jwt": false },
     "google-sign-out": { "verify_jwt": false },
     "google-copies": { "verify_jwt": false },
-    "voice": { "verify_jwt": false }
+    "voice": { "verify_jwt": false },
+    "widget": { "verify_jwt": false }
   },
 
   "analytics": {

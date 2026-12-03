@@ -6,19 +6,26 @@
 // The app tells the page (tabandtickApp.tell) of what's come to it, once the page has
 // said { type: 'ready' }:
 //   { type: 'share', text, url, title }  something shared to Tab & Tick from another app
-//   { type: 'needSiriKey' }  on iPhone, if the app has no key for Siri, which the page
-//     then makes and sends: { type: 'siriKey', key } (null to forget it). Siri's own part,
-//     "Hey Siri, add a task in Tab & Tick", is siri/AddTaskIntent.swift.
+//   { type: 'needSiriKey' }  if the app has no key of its own, which the page then makes
+//     and sends: { type: 'siriKey', key } (null to forget it). Siri uses it on iPhone
+//     ("Hey Siri, add a task in Tab & Tick": siri/AddTaskIntent.swift), and the
+//     home-screen widget on both (targets/widget on iPhone, widget/ on Android).
+//   { type: 'open', list, add }  the widget's list was tapped (tabandtick://open?list=),
+//     or its + (&add=1): the page shows that list, and starts a task there.
 // Links away from the app itself (help, privacy, other sites) open in the phone's browser.
+// When the app is left, the widgets fetch their list again, to show any changes.
+import { ExtensionStorage } from '@bacons/apple-targets';
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { useShareIntent } from 'expo-share-intent';
 import { type ComponentType, type Ref, useEffect, useRef } from 'react';
-import { BackHandler, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { WebView as NativeWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation, WebViewOpenWindowEvent } from 'react-native-webview/lib/WebViewTypes';
+import { updateWidgets } from './widget/handler';
+import { KEY } from './widget/server';
 
 // react-native-webview 14 types its props as never (its class's P defaults to undefined)
 type WebViewHandle = { goBack(): void; injectJavaScript(script: string): void };
@@ -26,9 +33,9 @@ const WebView = NativeWebView as unknown as ComponentType<WebViewProps & { ref?:
 
 const SITE = new URL(process.env.EXPO_PUBLIC_SITE || 'https://tabandtick.com/');
 const SIGNED_IN = 'tabandtick://signed-in';
-// Where Siri's key is kept, as siri/AddTaskIntent.swift reads it: readable once the
-// phone has been unlocked since starting, so Siri can use it
-const SIRI_KEY = { keychainService: 'tabandtick-siri', keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+// Where the app's key was kept before the widget (iPhone build 2): only the app's own
+// keychain, which the widget can't read
+const OLD_KEY = { keychainService: 'tabandtick-siri' };
 
 // Set before the page's own scripts run: how it talks to the app
 const BRIDGE = `window.tabandtickApp = {
@@ -45,6 +52,24 @@ function isApp(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+// tabandtick://open?list=<id>&add=1, from the widget: what to tell the page
+function fromWidget(url: string | null | undefined): { type: 'open'; list: string; add: boolean } | null {
+  const m = (url || '').match(/^tabandtick:\/\/open\/?(?:\?(.*))?$/);
+  if (!m) return null;
+  const asked: Record<string, string> = {};
+  for (const part of (m[1] || '').split('&')) {
+    const [name, value = ''] = part.split('=');
+    try { if (name) asked[decodeURIComponent(name)] = decodeURIComponent(value); } catch { /* not a real one */ }
+  }
+  return { type: 'open', list: asked.list || '', add: asked.add === '1' };
+}
+
+// The widgets fetch their list again
+function reloadWidgets() {
+  if (Platform.OS === 'ios') ExtensionStorage.reloadWidget('TaskList');
+  else updateWidgets().catch(() => {});
 }
 
 function openOutside(url: string) {
@@ -75,6 +100,27 @@ export default function App() {
     resetShareIntent();
   }, [hasShareIntent]);
 
+  // The widget, tapped: the app opened by it, or brought back
+  useEffect(() => {
+    Linking.getInitialURL().then((url) => {
+      const asked = fromWidget(url);
+      if (asked) tell(asked);
+    }).catch(() => {});
+    const listener = Linking.addEventListener('url', ({ url }) => {
+      const asked = fromWidget(url);
+      if (asked) tell(asked);
+    });
+    return () => listener.remove();
+  }, []);
+
+  // Left: the widgets show what's changed
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'background') reloadWidgets();
+    });
+    return () => listener.remove();
+  }, []);
+
   // Android's back: back in the page if it went somewhere, as a browser would
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -95,11 +141,17 @@ export default function App() {
     if (message.type === 'ready') {
       ready.current = true;
       waiting.current.splice(0).forEach(tell);
-      if (Platform.OS === 'ios' && !(await SecureStore.getItemAsync('key', SIRI_KEY).catch(() => null))) tell({ type: 'needSiriKey' });
+      if (!(await SecureStore.getItemAsync('key', KEY).catch(() => null))) {
+        // On iPhone, a key kept where the widget can't read it is made again (the page
+        // removes the old one from the server)
+        if (Platform.OS === 'ios') await SecureStore.deleteItemAsync('key', OLD_KEY).catch(() => {});
+        tell({ type: 'needSiriKey' });
+      }
     }
-    if (message.type === 'siriKey' && Platform.OS === 'ios') {
-      if (typeof message.key === 'string' && /^tt_[0-9a-f]{48}$/.test(message.key)) await SecureStore.setItemAsync('key', message.key, SIRI_KEY).catch(() => {});
-      else if (message.key === null) await SecureStore.deleteItemAsync('key', SIRI_KEY).catch(() => {});
+    if (message.type === 'siriKey') {
+      if (typeof message.key === 'string' && /^tt_[0-9a-f]{48}$/.test(message.key)) await SecureStore.setItemAsync('key', message.key, KEY).catch(() => {});
+      else if (message.key === null) await SecureStore.deleteItemAsync('key', KEY).catch(() => {});
+      reloadWidgets();
     }
     if (message.type === 'signIn' && typeof message.url === 'string' && message.url.startsWith('https://accounts.google.com/')) {
       let answer: string | null = null;

@@ -132,6 +132,7 @@ After changing a file, press reload on `chrome://extensions`.
     node tests/shared.test.mjs
     deno test -A supabase/tests/copies.test.ts
     deno test -A supabase/tests/voice.test.ts
+    deno test -A supabase/tests/widget.test.ts
 
 The first two run the app in headless Chrome (Node 22 or later), pressing keys and
 clicking as a person would. The first is against a small fake of Google Tasks that
@@ -197,6 +198,11 @@ presence allows each page only 5 changes in 30 seconds, then closes the channel.
 For Siri, the function `voice` takes what was said, with a key made in Tab & Tick
 (`make_voice_key`; only its hash is kept), and adds it to that person's Google Tasks with
 their kept token, waking the sync if it's a shared list (`supabase/functions/_shared/voice.ts`).
+
+For the phone app's home-screen widget, the function `widget` takes the app's own key
+(made with `app` set: a shortcut's key can't read tasks) and sends one list's open tasks,
+or your lists' names to choose one, or ticks a task, waking the sync if it's a shared
+list. It keeps none of it (`supabase/functions/_shared/widget.ts`).
 
     supabase db push --remote                 # the tables, in supabase/migrations
     supabase functions deploy google-copies   # each function in supabase/functions
