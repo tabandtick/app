@@ -5,16 +5,19 @@
   },
   "build": {
     "development": {
+      "node": "24.17.0",
       "distribution": "internal",
       "developmentClient": true
     },
     "preview": {
+      "node": "24.17.0",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       }
     },
     "production": {
+      "node": "24.17.0",
       "distribution": "store"
     }
   },
