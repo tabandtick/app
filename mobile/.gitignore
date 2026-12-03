@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Made by expo prebuild, from app.json and plugins (EAS makes them too)
+/ios
+/android

@@ -201,6 +201,13 @@ update public.voice_keys set tasklist = 'gl-sam-2' where id is not null;
 select pg_temp.check((select tasklist from public.voice_keys) = 'gl-sam-2', 'Sam changes the list it adds to');
 select pg_temp.refused($$update public.voice_keys set hash = 'x' where id is not null$$, 'but not its hash');
 select pg_temp.refused($$insert into public.voice_keys (user_id, hash) values ('a0000000-0000-0000-0000-000000000002', 'x')$$, 'nor makes one any other way');
+-- The app's own key (…_app_keys.sql) also lets the home-screen widget read a list; a
+-- shortcut's key can't be made into one
+select pg_temp.check((select app from public.voice_keys) = false, 'a key for the shortcut only adds tasks');
+select pg_temp.refused($$update public.voice_keys set app = true where id is not null$$, 'and can''t be made to read them');
+select pg_temp.check((public.make_voice_key(null, 'Android app', true) ->> 'key') ~ '^tt_[0-9a-f]{48}$', 'the app makes its own key');
+select pg_temp.check((select count(*) from public.voice_keys where app) = 1, 'which is an app''s');
+delete from public.voice_keys where app;
 reset role;
 select pg_temp.check((select hash from public.voice_keys where user_id = 'a0000000-0000-0000-0000-000000000002') ~ '^[0-9a-f]{64}$', 'only its hash is kept');
 select pg_temp.be('eve');

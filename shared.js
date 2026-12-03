@@ -1082,11 +1082,15 @@ var shared = (function() {
   }
 
   // A new one, given this once: done({ id, key }). label says where it's used, if Tab
-  // & Tick made it there ('iPhone app'). failed(status, code, why), why being
-  // 'no_google' if the server doesn't have your Google sign-in to add tasks with.
-  function makeVoiceKey(tasklist, label, done, failed) {
+  // & Tick made it there ('iPhone app'). app: the phone app's own key, which its
+  // home-screen widget also uses to show a list (supabase/functions/widget).
+  // failed(status, code, why), why being 'no_google' if the server doesn't have your
+  // Google sign-in to add tasks with.
+  function makeVoiceKey(tasklist, label, done, failed, app) {
     if (!client()) return later(failed, 401);
-    answer(db.rpc('make_voice_key', { tasklist: tasklist || null, label: label || null }), done, failed);
+    var args = { tasklist: tasklist || null, label: label || null };
+    if (app) args.app = true;
+    answer(db.rpc('make_voice_key', args), done, failed);
   }
 
   // The list they add to, for all your keys (one per device, but one choice)
