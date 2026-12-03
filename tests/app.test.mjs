@@ -1306,7 +1306,8 @@ const fakeApp = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `
 await js(`localStorage.clear(); localStorage.setItem('tabandtick-logged-out', '1'); true`);
 await cdp('Page.navigate', { url: base + 'index.html' });
 await loaded();
-check('in the app, the page knows, and offers no Chrome Web Store', await js(`[document.documentElement.classList.contains('in-app'), $('#home a').filter(function() { return /chromewebstore/.test(this.href); }).is(':visible')]`), [true, false]);
+check('in the app, the page knows, and offers no Chrome Web Store, nor the app itself', await js(`[document.documentElement.classList.contains('in-app'),
+  $('#home a').filter(function() { return /chromewebstore|apps\\.apple\\.com|play\\.google\\.com/.test(this.href); }).is(':visible'), $('#home .get-app').is(':visible')]`), [true, false, false]);
 await js(`window.signIns = [];
   cloud.signIn = function(code, done, from) { signIns.push([code, from]); done({ access_token: 'app-token', expires_in: 3600, scope: '', kept: true }, 'alex@example.com'); };
   auth.login(function(ok, reason) { window.loginResult = [ok, reason]; }); true`);
