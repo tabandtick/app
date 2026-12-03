@@ -223,4 +223,49 @@ delete from public.voice_keys where id is not null;
 select pg_temp.check((select count(*) from public.voice_keys) = 0, 'Sam removes it');
 reset role;
 
+-- ---- Deleting an account (…_delete_account.sql, functions/delete-account). Dana made a
+-- list Fin is in, is in one of Fin's, and is invited to another of Fin's.
+insert into auth.users (id, email, aud, role) values
+  ('a0000000-0000-0000-0000-000000000004', 'dana@example.com', 'authenticated', 'authenticated'),
+  ('a0000000-0000-0000-0000-000000000005', 'fin@example.com', 'authenticated', 'authenticated');
+insert into auth.identities (provider_id, user_id, identity_data, provider) values
+  ('g-dana', 'a0000000-0000-0000-0000-000000000004', '{"email":"dana@example.com","email_verified":true}', 'google'),
+  ('g-fin', 'a0000000-0000-0000-0000-000000000005', '{"email":"fin@example.com","email_verified":true}', 'google');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","email":"dana@example.com"}', true);
+insert into public.lists (id, title, owner) values ('d0000000-0000-0000-0000-000000000001', 'Dana''s', 'a0000000-0000-0000-0000-000000000004');
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000005","email":"fin@example.com"}', true);
+insert into public.lists (id, title, owner) values
+  ('d0000000-0000-0000-0000-000000000002', 'Fin''s', 'a0000000-0000-0000-0000-000000000005'),
+  ('d0000000-0000-0000-0000-000000000003', 'Fin''s other', 'a0000000-0000-0000-0000-000000000005');
+insert into public.list_members (list_id, email, user_id) values
+  ('d0000000-0000-0000-0000-000000000001', 'fin@example.com', 'a0000000-0000-0000-0000-000000000005'),
+  ('d0000000-0000-0000-0000-000000000002', 'dana@example.com', 'a0000000-0000-0000-0000-000000000004'),
+  ('d0000000-0000-0000-0000-000000000003', 'dana@example.com', null);
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000004","email":"dana@example.com"}', true);
+insert into public.tasks (list_id, id, title) values ('d0000000-0000-0000-0000-000000000002', 'td', 'Bread');
+update public.google_copies set tasklist = 'gl-' || list_id || '-' || user_id where list_id::text like 'd%';
+insert into public.google_tokens (google_sub, refresh_token) values ('g-dana', 'sealed');
+insert into public.voice_keys (user_id, hash) values ('a0000000-0000-0000-0000-000000000004', 'h-dana');
+insert into public.google_copies_to_remove (user_id, tasklist) values ('a0000000-0000-0000-0000-000000000004', 'gl-left-before');
+select pg_temp.be('sam');
+select pg_temp.refused($$select public.forget_account('a0000000-0000-0000-0000-000000000005')$$, 'nobody but the server deletes an account');
+reset role;
+select public.forget_account('a0000000-0000-0000-0000-000000000004');
+select pg_temp.check(not exists (select 1 from public.lists where id = 'd0000000-0000-0000-0000-000000000001')
+  and not exists (select 1 from public.list_members where list_id = 'd0000000-0000-0000-0000-000000000001'), 'deleting Dana''s account deletes the list she made, for Fin too');
+select pg_temp.check(exists (select 1 from public.google_copies_to_remove where user_id = 'a0000000-0000-0000-0000-000000000005'
+  and tasklist = 'gl-d0000000-0000-0000-0000-000000000001-a0000000-0000-0000-0000-000000000005'), '...and Fin''s copy is queued to come out of his Google Tasks');
+select pg_temp.check(not exists (select 1 from public.list_members where user_id = 'a0000000-0000-0000-0000-000000000004' or email = 'dana@example.com'),
+  'she leaves Fin''s list, and her invitation to his other one goes');
+select pg_temp.check((select count(*) from public.lists where id::text like 'd%') = 2
+  and exists (select 1 from public.tasks where id = 'td' and list_id = 'd0000000-0000-0000-0000-000000000002'), 'his lists stay, with the task she added');
+select pg_temp.check(not exists (select 1 from public.google_tokens where google_sub = 'g-dana')
+  and not exists (select 1 from public.voice_keys where user_id = 'a0000000-0000-0000-0000-000000000004'), 'her kept Google sign-in and her keys are deleted');
+select pg_temp.check(not exists (select 1 from public.google_copies_to_remove where user_id = 'a0000000-0000-0000-0000-000000000004'),
+  'nothing is queued to change her own Google Tasks, which stay as they are');
+delete from auth.users where id = 'a0000000-0000-0000-0000-000000000004'; -- as auth.admin.deleteUser does
+select pg_temp.check(not exists (select 1 from auth.users where id = 'a0000000-0000-0000-0000-000000000004')
+  and (select updated_by from public.tasks where id = 'td') is null
+  and not exists (select 1 from public.google_copies where user_id = 'a0000000-0000-0000-0000-000000000004'), 'then her account goes, and nothing of hers is kept');
+
 rollback;

@@ -933,6 +933,10 @@ $(document).ready(function() {
 		closeMenu();
 		logOut();
 	});
+	$('#delete-account-button').click(function() {
+		closeMenu();
+		deleteAccount();
+	});
 	$('#account-button').click(function() {
 		var account = $('#account'), open = account.hasClass('menu-open');
 		closeMenu();

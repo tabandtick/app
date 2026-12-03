@@ -878,6 +878,38 @@ function logOut() {
   forgetAppSiriKey(function() { settle('Log out anyway', endSession); });
 }
 
+// Delete this account's Tab & Tick account: everything the server keeps about it, and the
+// shared lists it made, for everyone in them (supabase/functions/delete-account). Its own
+// Google Tasks stay as they are. Then it's logged out here.
+function deleteAccount() {
+  var email = currentAccount();
+  if (!email) return;
+  ask({
+    title: 'Delete your Tab & Tick account?',
+    text: 'Everything Tab & Tick keeps for ' + email + ' is deleted: the account, its sign-in, its Siri keys, ' +
+      'and the shared lists it made, for everyone in them. It leaves the lists others shared with it. ' +
+      'Its lists and tasks in Google Tasks stay there. This can’t be undone.',
+    button: 'Delete account', danger: true
+  }, function() {
+    settle('Delete anyway', function() {
+      function failed(status) {
+        lastReason = '';
+        showFailure('Could not delete your account.', status);
+      }
+      if (!window.cloud || !cloud.deleteAccount) return failed(0);
+      showMessage('Deleting your account…');
+      cloud.deleteAccount(email, function(ok, reason) {
+        if (!ok) return failed(reason === 'signed_out' ? 401 : /^error/.test(reason || '') ? 500 : 0);
+        // The phone app's key went with the account: the app forgets it too
+        try { localStorage.removeItem(appSiriKey()); } catch (e) { /* storage is blocked */ }
+        if (inApp) inApp.giveSiriKey(null);
+        endSession();
+        showMessage('Your Tab & Tick account is deleted. Your tasks are still in Google Tasks.', null, null, 10000);
+      });
+    });
+  });
+}
+
 // ---- The phone app's own key. On an iPhone, "Hey Siri, add a task in Tab & Tick" adds
 // it through the server (supabase/functions/voice), and on both phones the home-screen
 // widget shows a list and ticks its tasks (supabase/functions/widget), with a key of the
