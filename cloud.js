@@ -14,7 +14,9 @@
 //   has(email)            whether that account has a Tab & Tick session here, or is getting one
 //   signOut(email, forget)  end the session here and on the server. The server keeps its
 //                         permission while you're in a shared list, unless forget.
-//   db(email)             the Supabase client for that account, for shared lists; null while
+//   deleteAccount(email, done)  delete the account and all the server keeps about it
+//                         (functions/delete-account): done(true), or done(false, reason)
+//   db(email)            the Supabase client for that account, for shared lists; null while
 //                         its session is being made
 //   withIdToken(email, idToken, nonce, done)  a session from Google's ID token, as the
 //                         extension gets one: done(ok)
@@ -134,6 +136,17 @@ var cloud = (function() {
       session(email, function(s) {
         if (s) call('google-sign-out', { forget: !!forgetIt }, s.access_token, function() {});
         forget(email);
+      });
+    },
+
+    deleteAccount: function(email, done) {
+      session(email, function(s) {
+        if (!s) return done(false, 'signed_out');
+        call('delete-account', {}, s.access_token, function(status, answer) {
+          if (status !== 200 || !answer.ok) return done(false, status === 401 ? 'signed_out' : status ? 'error ' + status : 'no connection');
+          forget(email);
+          done(true);
+        });
       });
     }
   };

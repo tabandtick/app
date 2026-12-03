@@ -1188,6 +1188,29 @@ check('logging out ends the cloud sessions too', await js(`Object.keys(sessions)
 check('...telling the server once each, without forgetting, so shared lists stay in sync', await js('signOuts'), ['sam@example.com', 'alex@example.com']);
 check('logging out of the last shows the home page again', [await homeNow(), await js(`loggedOut()`), await js(`accounts().length`)], [[true, false, true], true, 0]);
 
+// ---- Deleting your account, from the account menu (functions/delete-account)
+await js(`localStorage.removeItem('tabandtick-logged-out'); choose = 'alex@example.com'; $('#home .log-in-button').click(); true`);
+await wait(400);
+await js(`window.deletes = [];
+  cloud.deleteAccount = function(email, done) { deletes.push(email); window.deleteDone = function(ok, reason) { if (ok) delete sessions[email]; done(ok, reason); }; };
+  $('#account-button').click(); $('#delete-account-button').click(); true`);
+check('Delete account asks first, saying what goes and what stays', await js(`[$('#dialog').prop('open'), $('#dialog h2').text(),
+  $('#dialog p').text().indexOf('alex@example.com') > 0, /Google Tasks stay there/.test($('#dialog p').text()), $('#dialog .ok').text(), $('#dialog .ok').hasClass('danger')]`),
+  [true, 'Delete your Tab & Tick account?', true, true, 'Delete account', true]);
+await js(`$('#dialog .ok').click(); true`);
+await wait(200);
+check('...then asks the server to delete it', [await js('deletes'), await js(`$('#message span').text()`)], [['alex@example.com'], 'Deleting your account…']);
+await js(`deleteDone(false, 'error 500'); true`);
+check('if the server can’t, it says so, and you stay logged in', [await js(`$('#message span').text()`), await accountsNow()],
+  ['Could not delete your account.', { lists: 'alex’s list', others: [], me: 'alex@example.com', all: ['alex@example.com'] }]);
+await js(`$('#account-button').click(); $('#delete-account-button').click(); $('#dialog .ok').click(); true`);
+await wait(200);
+await js(`deleteDone(true); true`);
+await wait(300);
+check('once it’s deleted, you’re logged out, and told your tasks are still in Google Tasks',
+  [await homeNow(), await js(`accounts().length`), await js(`$('#message span').text()`)],
+  [[true, false, true], 0, 'Your Tab & Tick account is deleted. Your tasks are still in Google Tasks.']);
+
 // ---- The home page from the start: the page decides before it's drawn, from whether
 // this browser was logged in, so the app doesn't flash up first, or the home page
 const homeProbe = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded', function() { window.homeAtStart = document.documentElement.classList.contains('home'); });` });
