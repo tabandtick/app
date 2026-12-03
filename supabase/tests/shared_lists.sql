@@ -250,6 +250,9 @@ insert into public.google_copies_to_remove (user_id, tasklist) values ('a0000000
 select pg_temp.be('sam');
 select pg_temp.refused($$select public.forget_account('a0000000-0000-0000-0000-000000000005')$$, 'nobody but the server deletes an account');
 reset role;
+-- As the server: the function runs as the service role, and Supabase's auth deletes the
+-- account, neither as a signed-in user
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select public.forget_account('a0000000-0000-0000-0000-000000000004');
 select pg_temp.check(not exists (select 1 from public.lists where id = 'd0000000-0000-0000-0000-000000000001')
   and not exists (select 1 from public.list_members where list_id = 'd0000000-0000-0000-0000-000000000001'), 'deleting Dana''s account deletes the list she made, for Fin too');
