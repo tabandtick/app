@@ -16,6 +16,7 @@ The key never leaves this Mac: it signs a token here (with openssl), and only th
 token, which lasts 20 minutes, goes to Apple.
 """
 import base64, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 APP_ID = '6841678687'  # Tab & Tick, com.tabandtick.app
@@ -75,7 +76,10 @@ def get(path, auth, **query):
 
 
 def day(stamp):
-    return (stamp or '')[:16].replace('T', ' ')
+    # Apple gives Pacific time, such as 2026-12-03T18:22:01-08:00; this shows UTC
+    if not stamp:
+        return ''
+    return datetime.fromisoformat(stamp).astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
 
 
 def main():
